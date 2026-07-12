@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Airbnb Trust & Review System — Product Teardown</title>
+<style>
+:root{
+  --coral:#FF5A5F;
+  --coral-dark:#E0474C;
+  --coral-light:#FFF1F2;
+  --coral-mid:#FFD6D8;
+  --ink:#1A1A1A;
+  --ink-soft:#555;
+  --ink-lighter:#888;
+  --paper:#ffffff;
+  --bg:#F7F7F7;
+  --line:#E8E8E8;
+  --green:#00A699;
+  --gold:#FFB400;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5;}
+
+/* ── TOP NAV ── */
+.top-bar{background:#fff;border-bottom:2px solid var(--line);position:sticky;top:0;z-index:100;padding:0 24px;}
+.brand-row{display:flex;align-items:center;gap:10px;padding:12px 0 8px;}
+.brand-logo{width:28px;height:28px;background:var(--coral);border-radius:8px;display:flex;align-items:center;justify-content:center;}
+.brand-logo svg{width:16px;height:16px;fill:white;}
+.brand-name{font-size:20px;font-weight:900;letter-spacing:-0.03em;color:var(--ink);}
+.brand-sub{font-size:12px;color:var(--ink-soft);font-weight:500;margin-left:auto;}
+.tabs{display:flex;gap:4px;padding-bottom:0;}
+.tab{padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer;border:2px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:#F5F5F5;color:var(--ink-soft);transition:all .2s;white-space:nowrap;user-select:none;text-decoration:none;display:inline-block;}
+.tab:hover{background:var(--coral-light);color:var(--coral);}
+.tab.active{background:var(--coral);color:white;border-color:var(--coral);}
+
+/* ── PROGRESS RAIL ── */
+.progress-rail{height:3px;background:var(--line);width:100%;}
+.progress-fill{height:100%;background:var(--coral);width:0%;transition:width .1s linear;}
+
+/* ── SECTIONS ── */
+.section{display:block;padding:48px 28px 30px;max-width:1200px;margin:0 auto;scroll-margin-top:104px;border-top:1px solid var(--line);}
+.section:first-child{border-top:none;padding-top:28px;}
+
+/* ── TYPOGRAPHY ── */
+.section-title{font-size:26px;font-weight:900;letter-spacing:-0.02em;color:var(--ink);margin-bottom:4px;}
+.section-sub{font-size:14px;color:var(--ink-soft);margin-bottom:24px;}
+.eyebrow{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--coral);margin-bottom:6px;}
+h3{font-size:16px;font-weight:800;margin-bottom:10px;color:var(--ink);}
+h4{font-size:14px;font-weight:700;margin-bottom:6px;color:var(--ink);}
+
+/* ── GRID HELPERS ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+
+/* ── CARDS ── */
+.card{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:20px;}
+.card.dashed{border-style:dashed;border-color:#ccc;}
+.card.coral-bg{background:var(--coral-light);border-color:var(--coral-mid);}
+.card.coral-border{border:2px solid var(--coral);}
+.card-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--coral);margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+
+/* ── STAT CHIPS ── */
+.stat-big{text-align:center;}
+.stat-big .num{font-size:36px;font-weight:900;color:var(--coral);letter-spacing:-0.03em;line-height:1;}
+.stat-big .lab{font-size:12px;color:var(--ink-soft);margin-top:4px;font-weight:600;}
+
+/* ── BULLET LISTS ── */
+ul.dot-list{list-style:none;padding:0;}
+ul.dot-list li{padding:5px 0 5px 18px;position:relative;font-size:13.5px;color:var(--ink);line-height:1.5;}
+ul.dot-list li::before{content:"";position:absolute;left:0;top:12px;width:7px;height:7px;border-radius:50%;background:var(--coral);}
+ul.dot-list li b{font-weight:700;}
+
+/* ── QUOTE CARDS ── */
+.quote-card{background:#fff;border:1.5px dashed #C5C5C5;border-radius:12px;padding:16px 18px;font-size:13px;font-style:italic;color:var(--ink);line-height:1.6;}
+.quote-card .attribution{font-style:normal;font-weight:700;margin-top:10px;color:var(--coral);font-size:13px;}
+.real-review-card{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,0.04);}
+.real-review-card .rr-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.real-review-card .rr-stars{color:var(--coral);font-size:14px;letter-spacing:1px;}
+.real-review-card .rr-source{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--ink-soft);background:#F5F5F5;padding:3px 8px;border-radius:20px;}
+.real-review-card .rr-source .tp-dot{width:7px;height:7px;border-radius:50%;background:#00b67a;display:inline-block;}
+.real-review-card .rr-title{font-weight:700;font-size:13px;margin-bottom:4px;}
+.real-review-card .rr-body{font-size:12.5px;color:var(--ink);line-height:1.5;}
+.real-review-card .rr-verified{font-size:10px;color:var(--ink-soft);margin-top:8px;padding-top:8px;border-top:1px solid var(--line);}
+
+/* ── RESEARCH STATS ── */
+.research-stat{background:var(--coral);border-radius:12px;padding:16px 18px;display:flex;align-items:center;gap:12px;}
+.research-stat .pct{font-size:30px;font-weight:900;color:white;line-height:1;}
+.research-stat .desc{font-size:13px;font-weight:700;color:white;line-height:1.4;}
+
+/* ── JOURNEY MAP ── */
+.journey-table{width:100%;border-collapse:collapse;font-size:13px;}
+.journey-table th{background:var(--ink);color:white;padding:10px 14px;font-size:12px;font-weight:700;text-align:left;}
+.journey-table td{padding:12px 14px;vertical-align:top;border:1px solid var(--line);}
+.journey-table .stage-label{font-weight:800;font-size:13px;color:var(--ink);}
+.journey-stage-header{background:var(--coral);color:white;font-weight:800;padding:10px 14px;text-align:center;font-size:13px;}
+.sentiment-chip{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700;margin:2px;}
+.chip-green{background:#D4F5E9;color:#00875A;}
+.chip-yellow{background:#FFF3CC;color:#A67C00;}
+.chip-red{background:#FFE0E0;color:#C0392B;}
+
+/* ── PERSONAS ── */
+.persona-card{background:var(--coral-light);border:1.5px solid var(--coral-mid);border-radius:16px;padding:22px;}
+.persona-avatar{width:52px;height:52px;border-radius:50%;background:var(--coral);color:white;font-size:22px;font-weight:900;display:flex;align-items:center;justify-content:center;margin-bottom:14px;flex-shrink:0;}
+.persona-header{display:flex;align-items:center;gap:14px;margin-bottom:14px;}
+.persona-name{font-size:17px;font-weight:800;}
+.persona-role{font-size:12px;color:var(--ink-soft);}
+.pain-item{background:white;border-left:3px solid var(--coral);border-radius:0 8px 8px 0;padding:8px 12px;margin-bottom:8px;font-size:13px;}
+
+/* ── PROBLEM DEFINITION ── */
+.why-chain{border-left:3px solid var(--coral);padding-left:16px;margin-bottom:12px;}
+.why-chain .why-label{font-size:11px;font-weight:800;color:var(--coral);text-transform:uppercase;letter-spacing:.08em;}
+.why-chain .why-text{font-size:13.5px;color:var(--ink);margin-top:2px;}
+
+.problem-box{background:#fff;border:2px solid var(--coral);border-radius:14px;padding:18px 20px;}
+.problem-box h3{color:var(--coral);text-decoration:underline;margin-bottom:12px;}
+
+/* ── RICE TABLE ── */
+.rice-table{width:100%;border-collapse:collapse;font-size:13px;}
+.rice-table th{background:var(--ink);color:white;padding:10px 14px;font-weight:700;font-size:12px;text-align:left;}
+.rice-table td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle;}
+.rice-table .param-col{font-weight:700;color:var(--ink);}
+.rice-table .highlight{background:var(--coral-light);}
+.rice-score{font-size:22px;font-weight:900;color:var(--coral);}
+
+/* ── METRICS TABLE ── */
+.metrics-table{width:100%;border-collapse:collapse;}
+.metrics-table td{padding:12px 16px;border:1px solid var(--line);}
+.metrics-table .metric-label{background:var(--coral);color:white;font-weight:800;font-size:12px;letter-spacing:.06em;width:200px;}
+.metrics-table .metric-desc{background:#fff;font-size:13.5px;}
+
+/* ── PITFALL ── */
+.pitfall-block{margin-bottom:18px;}
+.pitfall-block .pf-label{font-size:13px;font-weight:800;color:var(--ink);}
+.pitfall-block .pf-label span{color:var(--coral);}
+.pitfall-block .mit-label{font-size:13px;font-weight:800;color:var(--green);margin-top:6px;}
+.pitfall-block p{font-size:13px;color:var(--ink);margin-top:4px;line-height:1.5;}
+
+/* ── STAR FORMAT ── */
+.star-section{margin-bottom:28px;}
+.star-letter{font-size:52px;font-weight:900;color:var(--coral);line-height:1;margin-bottom:4px;letter-spacing:-0.04em;}
+.star-word{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft);margin-bottom:12px;}
+.star-content{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:20px 24px;}
+.star-content p{font-size:14px;line-height:1.65;color:var(--ink);margin-bottom:10px;}
+.star-content p:last-child{margin-bottom:0;}
+.star-content b{color:var(--coral);}
+.star-divider{height:2px;background:linear-gradient(90deg,var(--coral),transparent);margin:28px 0;border-radius:2px;}
+.highlight-box{background:var(--coral);color:white;border-radius:12px;padding:20px 24px;margin-top:24px;}
+.highlight-box h3{color:white;margin-bottom:8px;}
+.highlight-box p{font-size:14px;line-height:1.6;opacity:.92;}
+
+/* ── EPIC CARDS ── */
+.epic-card{background:#fff;border:1.5px dashed #bbb;border-radius:14px;padding:20px;}
+.epic-title{font-size:15px;font-weight:800;text-decoration:underline;margin-bottom:14px;color:var(--ink);}
+.story-item{margin-bottom:16px;}
+.story-label{font-weight:800;font-size:13.5px;text-decoration:underline;margin-bottom:6px;}
+.task-list{list-style:disc;padding-left:20px;}
+.task-list li{font-size:13px;margin-bottom:5px;line-height:1.5;}
+.task-list li::marker{color:var(--coral);}
+
+/* ── WIREFRAME SECTION (legacy, unused) ── */
+.phone-mock{background:#E8E8E8;border-radius:24px;padding:12px;width:220px;flex-shrink:0;}
+.phone-screen{background:white;border-radius:16px;padding:12px;min-height:360px;}
+.phone-topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+
+/* ── HIGH-FIDELITY DEVICE FRAME ── */
+.device{width:230px;flex-shrink:0;background:#0b0b0c;border-radius:36px;padding:8px;box-shadow:0 20px 45px -18px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.15);position:relative;}
+.device-screen{background:#fff;border-radius:28px;overflow:hidden;position:relative;min-height:380px;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:72px;height:18px;background:#0b0b0c;border-radius:12px;z-index:20;}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:16px 22px 4px;font-size:14px;font-weight:700;color:#000;flex-shrink:0;}
+.statusbar .si-icons{display:flex;align-items:center;gap:5px;}
+.app-content{flex:1;overflow:hidden;position:relative;}
+
+/* Airbnb chrome */
+.ab-headerbar{display:flex;justify-content:space-between;align-items:center;padding:6px 16px;position:relative;z-index:5;}
+.ab-icon-btn{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;}
+.ab-photo{height:150px;background:linear-gradient(135deg,#ffd9a0,#ff9d76 45%,#e2665a);position:relative;display:flex;align-items:flex-end;padding:10px 14px;}
+.ab-photo-dots{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;}
+.ab-photo-dots span{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.55);}
+.ab-photo-dots span.on{background:#fff;width:6px;height:6px;}
+.ab-photo-count{background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;}
+.ab-body{padding:13px 16px;}
+.ab-badge-fav{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #DDDDDD;border-radius:8px;padding:5px 9px;font-size:10.5px;font-weight:700;margin-bottom:10px;}
+.ab-title{font-size:15px;font-weight:400;color:#222;line-height:1.3;margin-bottom:2px;}
+.ab-subtitle{font-size:12px;color:#717171;margin-bottom:6px;}
+.ab-rating-row{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#222;margin-bottom:8px;flex-wrap:wrap;}
+.ab-rating-row .sep{color:#B0B0B0;font-weight:400;}
+.ab-verified-pill{display:inline-flex;align-items:center;gap:3px;background:#E7F7F2;color:#0A7A5F;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:20px;border:1px solid #BFE9DA;}
+.ab-hr{height:1px;background:#EBEBEB;margin:10px 0;}
+.ab-host-row{display:flex;align-items:center;gap:10px;margin-bottom:2px;}
+.ab-host-avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#7B61FF,#FF5A5F);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px;flex-shrink:0;}
+.ab-host-name{font-size:13.5px;font-weight:700;color:#222;}
+.ab-host-sub{font-size:11.5px;color:#717171;}
+.ab-feature-card{border:1.5px solid #FFD9CE;background:linear-gradient(180deg,#FFF7F4,#FFFFFF);border-radius:14px;padding:11px 14px;margin:10px 0;}
+.ab-feature-head{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:#222;margin-bottom:3px;}
+.ab-feature-sub{font-size:11px;color:#717171;margin-bottom:9px;line-height:1.4;}
+.ab-progress-track{background:#F1E4DF;height:6px;border-radius:6px;overflow:hidden;}
+.ab-progress-fill{height:100%;background:linear-gradient(90deg,#FF5A5F,#FF8A65);border-radius:6px;}
+.ab-progress-labels{display:flex;justify-content:space-between;font-size:10px;color:#9A9A9A;margin-top:4px;}
+.ab-subrating{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #F1F1F1;font-size:12px;color:#222;}
+.ab-subrating:last-child{border-bottom:none;}
+.ab-subrating .lbl{display:flex;align-items:center;gap:6px;font-weight:600;}
+.ab-subrating .bar-mini{width:88px;height:4px;background:#EBEBEB;border-radius:4px;overflow:hidden;margin:0 8px;}
+.ab-subrating .bar-mini i{display:block;height:100%;background:#222;border-radius:4px;}
+.ab-subrating.pulled{background:#FFF7F4;margin:0 -16px;padding:9px 16px;border-bottom:1px solid #FFE4DA;}
+.ab-subrating.pulled .bar-mini i{background:var(--coral);}
+.ab-sticky-bottom{border-top:1px solid #EBEBEB;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;background:#fff;flex-shrink:0;}
+.ab-price{font-size:13.5px;color:#222;}
+.ab-price b{font-size:15px;}
+.ab-cta{background:linear-gradient(90deg,#E61E4D,#D70466);color:#fff;font-weight:800;font-size:13px;padding:11px 22px;border-radius:9px;}
+
+/* Review flow screen */
+.ab-review-header{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 6px;}
+.ab-review-title{font-size:19px;font-weight:800;color:#222;}
+.ab-stars-row{display:flex;gap:6px;margin:12px 0 4px;}
+.ab-cat-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #F1F1F1;font-size:12.5px;font-weight:600;color:#222;}
+.ab-mini-stars{display:flex;gap:2px;}
+.flag-card{border:1.5px dashed var(--coral);background:#FFF7F7;border-radius:14px;padding:14px;margin-top:14px;}
+.flag-head{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:#222;margin-bottom:3px;}
+.flag-sub{font-size:10.5px;color:#8A8A8A;margin-bottom:10px;line-height:1.4;}
+.flag-options{display:flex;gap:8px;}
+.flag-opt{flex:1;text-align:center;font-size:11.5px;font-weight:700;padding:9px 6px;border-radius:9px;}
+.flag-opt.yes{background:#F5F5F5;color:#444;border:1px solid #E5E5E5;}
+.flag-opt.no{background:var(--coral-light);color:var(--coral-dark);border:1.5px solid var(--coral);}
+.flag-note{display:flex;gap:6px;align-items:flex-start;font-size:10px;color:#8A8A8A;margin-top:10px;line-height:1.45;}
+
+.annot-list{list-style:none;padding:0;counter-reset:annot;}
+.annot-list li{counter-increment:annot;padding:8px 0 8px 30px;position:relative;font-size:13.5px;color:var(--ink);line-height:1.5;}
+.annot-list li::before{content:counter(annot);position:absolute;left:0;top:7px;width:19px;height:19px;border-radius:50%;background:var(--coral);color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;}
+.annot-list li b{font-weight:700;}
+.phone-brand{color:var(--coral);font-weight:900;font-size:14px;}
+.mock-score-ring{width:70px;height:70px;border-radius:50%;border:6px solid var(--coral);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-weight:900;font-size:16px;color:var(--coral);}
+.mock-card{background:#F5F5F5;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:11px;}
+.mock-card .mc-title{font-weight:700;color:var(--coral);margin-bottom:3px;font-size:11px;}
+.mock-stat-row{display:flex;gap:6px;margin-bottom:8px;}
+.mock-stat{flex:1;background:var(--coral-light);border-radius:6px;padding:6px 8px;font-size:10px;text-align:center;}
+.mock-stat .msn{font-weight:900;color:var(--coral);font-size:13px;}
+
+/* ── NORTH STAR ── */
+.north-star-formula{background:var(--ink);color:white;border-radius:12px;padding:16px 20px;text-align:center;font-size:15px;font-weight:800;margin-bottom:20px;}
+.north-star-formula span{color:var(--coral);}
+
+/* ── TITLE SLIDE ── */
+.title-slide{background:linear-gradient(135deg,var(--ink) 0%,#3A1A1C 100%);min-height:400px;border-radius:20px;display:flex;align-items:center;padding:48px 60px;margin-bottom:28px;position:relative;overflow:hidden;}
+.title-slide::before{content:"";position:absolute;top:-60px;right:-60px;width:280px;height:280px;border-radius:50%;background:rgba(255,90,95,.15);}
+.title-slide::after{content:"";position:absolute;bottom:-80px;left:200px;width:200px;height:200px;border-radius:50%;background:rgba(255,90,95,.08);}
+.ts-content{position:relative;z-index:1;}
+.ts-eyebrow{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--coral);margin-bottom:14px;}
+.ts-title{font-size:48px;font-weight:900;color:white;letter-spacing:-0.03em;line-height:1.05;margin-bottom:16px;}
+.ts-title span{color:var(--coral);}
+.ts-sub{font-size:17px;color:rgba(255,255,255,.65);max-width:560px;line-height:1.55;margin-bottom:32px;}
+.ts-chips{display:flex;gap:10px;flex-wrap:wrap;}
+.ts-chip{background:rgba(255,255,255,.1);color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:6px 14px;font-size:12px;font-weight:700;}
+
+/* ── VALIDATION GAUGES ── */
+.gauge-row{display:flex;align-items:center;gap:14px;margin-bottom:16px;}
+.gauge-wrap{position:relative;width:90px;height:50px;flex-shrink:0;}
+.gauge-bg{width:90px;height:45px;border-radius:45px 45px 0 0;background:#e0e0e0;overflow:hidden;position:relative;}
+.gauge-fill{position:absolute;bottom:0;left:0;width:100%;height:100%;border-radius:45px 45px 0 0;transform-origin:bottom center;}
+.gauge-pct{position:absolute;bottom:-2px;left:50%;transform:translateX(-50%);font-size:15px;font-weight:900;color:var(--coral);}
+.gauge-label{font-size:13px;font-weight:700;color:var(--ink);}
+
+/* ── DONUT GAUGE (Swiggy-style ring chart) ── */
+.donut-card{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:16px 14px;text-align:center;}
+.donut-wrap{position:relative;width:96px;height:96px;margin:0 auto 10px;}
+.donut-wrap svg{transform:rotate(-90deg);}
+.donut-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:900;color:var(--ink);}
+.donut-desc{font-size:11.5px;color:var(--ink-soft);font-weight:600;line-height:1.4;}
+.donut-count{font-size:34px;font-weight:900;color:var(--coral);line-height:1;margin-bottom:6px;}
+
+/* ── RICE COMPARISON BARS ── */
+.rice-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.rice-bar-label{width:150px;flex-shrink:0;font-size:12px;font-weight:700;color:var(--ink);}
+.rice-bar-track{flex:1;background:#F1F1F1;border-radius:8px;height:22px;position:relative;overflow:hidden;}
+.rice-bar-fill{height:100%;border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-size:11.5px;font-weight:800;color:#fff;}
+
+/* ── SYSTEM ARCHITECTURE DIAGRAM ── */
+.sysdiag{background:#FBFBFB;border:1.5px solid var(--line);border-radius:14px;padding:22px 18px;overflow-x:auto;}
+.sysdiag-row{display:flex;align-items:center;gap:6px;min-width:820px;}
+.sys-box{background:#fff;border:1.5px solid #D8D8D8;border-radius:10px;padding:10px 12px;font-size:11.5px;font-weight:700;color:var(--ink);text-align:center;flex-shrink:0;min-width:100px;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+.sys-box.accent{border-color:var(--coral);background:var(--coral-light);color:var(--coral-dark);}
+.sys-box .sub{display:block;font-size:9.5px;font-weight:500;color:var(--ink-soft);margin-top:2px;}
+.sys-arrow{color:#B8B8B8;font-size:16px;flex-shrink:0;}
+.sys-col{display:flex;flex-direction:column;gap:8px;}
+.sys-stack{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+
+/* ── DIVIDERS ── */
+.section-divider{height:1px;background:var(--line);margin:28px 0;}
+
+/* ── NAVIGATION HINT ── */
+.nav-hint{position:fixed;bottom:20px;right:24px;background:white;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:12px;color:var(--ink-soft);box-shadow:0 2px 12px rgba(0,0,0,.08);}
+
+@media(max-width:860px){
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr;}
+  .ts-title{font-size:30px;}
+  .tabs{overflow-x:auto;gap:2px;}
+  .tab{font-size:11px;padding:8px 12px;}
+  .title-slide{padding:28px 24px;}
+}
+</style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<div class="top-bar">
+  <div class="brand-row">
+    <div class="brand-logo">
+      <svg viewBox="0 0 32 32"><path d="M16 2C8.268 2 2 8.268 2 16s6.268 14 14 14 14-6.268 14-14S23.732 2 16 2zm0 4c2.2 0 4 1.8 4 4s-1.8 4-4 4-4-1.8-4-4 1.8-4 4-4zm0 19.2c-3.333 0-6.293-1.707-8.067-4.293C7.96 18.4 12 17.2 16 17.2s8.04 1.2 8.067 3.707C22.293 23.493 19.333 25.2 16 25.2z"/></svg>
+    </div>
+    <div class="brand-name">Airbnb</div>
+    <div class="brand-sub">Product Teardown · Trust & Review System</div>
+  </div>
+  <div class="tabs">
+    <a class="tab active" href="#tab-overview" data-tab="overview">Overview</a>
+    <a class="tab" href="#tab-problem" data-tab="problem">01 Problem</a>
+    <a class="tab" href="#tab-research" data-tab="research">02 Research</a>
+    <a class="tab" href="#tab-personas" data-tab="personas">03 Personas</a>
+    <a class="tab" href="#tab-comp" data-tab="comp">04 Comp</a>
+    <a class="tab" href="#tab-feature" data-tab="feature">05 Feature</a>
+    <a class="tab" href="#tab-metrics" data-tab="metrics">06 Metrics</a>
+    <a class="tab" href="#tab-uiux" data-tab="uiux">07 UI/UX</a>
+    <a class="tab" href="#tab-critique" data-tab="critique">08 Live UI Critique</a>
+    <a class="tab" href="#tab-star" data-tab="star">STAR</a>
+  </div>
+  <div class="progress-rail" style="margin:0 -24px;width:calc(100% + 48px);"><div class="progress-fill" id="progressFill"></div></div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SECTION: OVERVIEW
+══════════════════════════════════════════ -->
+<div class="section" id="tab-overview">
+
+  <!-- Hero -->
+  <div class="title-slide">
+    <div class="ts-content">
+      <div class="ts-eyebrow">Product Teardown · Deep Dive</div>
+      <div class="ts-title">Airbnb's <span>Trust &</span><br>Review System</div>
+      <div class="ts-sub">How Airbnb turned the "stranger-danger" problem into the world's most scalable peer-to-peer hospitality marketplace — through engineered trust.</div>
+      <div class="ts-chips">
+        <div class="ts-chip">220+ Countries</div>
+        <div class="ts-chip">4M+ Hosts</div>
+        <div class="ts-chip">Marketplace Trust</div>
+        <div class="ts-chip">Two-Sided Reviews</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px;">
+
+    <!-- Key Figures -->
+    <div class="card">
+      <div class="card-label">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        Key Figures
+      </div>
+      <div class="grid-4" style="margin-bottom:16px;">
+        <div class="stat-big"><div class="num">220+</div><div class="lab">Countries</div></div>
+        <div class="stat-big"><div class="num">4M+</div><div class="lab">Active Hosts</div></div>
+        <div class="stat-big"><div class="num">2008</div><div class="lab">Founded</div></div>
+        <div class="stat-big"><div class="num">$1B+</div><div class="lab">Est. Revenue</div></div>
+      </div>
+      <ul class="dot-list">
+        <li>Biggest challenge at launch: getting strangers to trust each other with their homes and safety.</li>
+        <li>The trust layer is not a feature — it <b>is</b> the business model.</li>
+        <li>Mission: <b>"Create a world where anyone can belong anywhere."</b></li>
+      </ul>
+    </div>
+
+    <!-- Revenue / Trust Model -->
+    <div class="card">
+      <div class="card-label">Trust Architecture</div>
+      <ul class="dot-list">
+        <li><b>Mutual Reviews:</b> Both guest and host review each other — no platform has replicated this at scale.</li>
+        <li><b>Blind Reveal:</b> Neither side sees the other's review until both submit or the 14-day window closes.</li>
+        <li><b>Superhost Program:</b> Automated, data-driven credibility signal — 4.8+ rating, 90%+ response rate, &lt;1% cancellations, 10+ stays/year.</li>
+        <li><b>AirCover:</b> $3M damage protection + $1M liability insurance for hosts, covering every booking.</li>
+        <li><b>ID Verification:</b> Identity-verified badge shown on guest profiles across all listings.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Business Outcomes Tree -->
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-label">Business & Product Outcome Tree</div>
+    <div class="grid-3">
+      <div>
+        <h4 style="color:var(--coral);margin-bottom:10px;">Trust → Conversion</h4>
+        <ul class="dot-list">
+          <li>Higher review count → more first-time bookings</li>
+          <li>Superhost badge → reduced booking hesitation</li>
+          <li>AirCover → host supply increase</li>
+        </ul>
+      </div>
+      <div>
+        <h4 style="color:var(--coral);margin-bottom:10px;">Trust → Retention</h4>
+        <ul class="dot-list">
+          <li>Positive stay experience → rebooking rate</li>
+          <li>Superhost consistency → repeat guest loyalty</li>
+          <li>Review ecosystem → community lock-in</li>
+        </ul>
+      </div>
+      <div>
+        <h4 style="color:var(--coral);margin-bottom:10px;">Trust → Revenue</h4>
+        <ul class="dot-list">
+          <li>Trust drives GMV growth (more stays booked)</li>
+          <li>Verified hosts charge premium rates</li>
+          <li>Marketplace defensibility vs. hotels</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- System Components Detail -->
+  <div class="eyebrow" style="margin-bottom:12px;">System Deep Dive — Every Component</div>
+  <div class="grid-2" style="margin-bottom:20px;">
+    <div class="card coral-bg">
+      <h3>Review Mechanics</h3>
+      <ul class="dot-list">
+        <li><b>14-day window:</b> Both guest and host must submit within 14 days of checkout.</li>
+        <li><b>Simultaneous reveal:</b> Reviews stay hidden until both parties submit or the window expires — prevents retaliation bias.</li>
+        <li><b>Mutual:</b> Both sides are evaluated. No other major platform does this at scale.</li>
+        <li><b>Categories:</b> Overall (standalone), Cleanliness, Accuracy, Communication, Check-in, Location, Value.</li>
+        <li><b>Subcategory scores</b> are visible only to the host and Airbnb — not public.</li>
+        <li><b>Minimum reviews:</b> A listing's rating only appears publicly after 3+ reviews.</li>
+        <li><b>Authenticity rule:</b> Reviews must relate to a real reservation. Incentivized reviews are explicitly banned.</li>
+      </ul>
+    </div>
+    <div class="card coral-bg">
+      <h3>Superhost & Trust Signals</h3>
+      <ul class="dot-list">
+        <li><b>Four hard criteria</b> — all required, automatically assessed quarterly.</li>
+        <li>10+ stays/year OR 3 stays totaling 100+ nights.</li>
+        <li>90%+ response rate within 24 hours.</li>
+        <li>Less than 1% cancellation rate.</li>
+        <li>4.8+ overall rating — not a 4.7 average, an exact floor.</li>
+        <li><b>No application:</b> Fully automatic. It's engineered trust, not a subjective award.</li>
+        <li><b>Guest Favorites:</b> Newer badge (2023) requiring 4.9+ rating — now heavily weighted in search ranking.</li>
+        <li><b>ID Verification:</b> Red checkmark badge on verified guest profiles — shown to hosts before accepting bookings.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">AirCover — The Risk Mitigation Layer</div>
+    <div class="grid-3">
+      <div>
+        <h4>Host Protection</h4>
+        <ul class="dot-list">
+          <li>$3M damage protection guarantee</li>
+          <li>$1M liability insurance (backed by insurers)</li>
+          <li>24-hour safety line</li>
+          <li>Reservation screening on all bookings</li>
+        </ul>
+      </div>
+      <div>
+        <h4>How It Works</h4>
+        <ul class="dot-list">
+          <li>Replaced the old "Host Guarantee" in late 2021</li>
+          <li>Damage protection = Airbnb guarantee (not insurance policy)</li>
+          <li>Liability piece = backed by actual insurers</li>
+          <li>Claims require documentation within 14 days</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Known Gaps</h4>
+        <ul class="dot-list">
+          <li>Only applies to Airbnb-direct bookings</li>
+          <li>Direct/off-platform bookings get nothing</li>
+          <li>14-day claim window creates friction</li>
+          <li>Not equivalent to a standard insurance policy</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SECTION 01: PROBLEM
+══════════════════════════════════════════ -->
+<div class="section" id="tab-problem">
+  <div class="eyebrow">01 · Problem Identification</div>
+  <div class="section-title">What is the real trust failure on Airbnb?</div>
+  <div class="section-sub">Structured problem decomposition using the 5 Whys framework.</div>
+
+  <div class="grid-2" style="margin-bottom:24px;">
+    <!-- 5 Whys Chain -->
+    <div class="card">
+      <div class="card-label">5 Whys — Root Cause Analysis</div>
+      <div style="font-size:14px;font-weight:700;color:var(--ink);padding:12px 14px;background:var(--coral-light);border-radius:10px;margin-bottom:16px;">Core Statement: Premium trust signals don't prevent real-world trust failures at the most critical moments.</div>
+      <div class="why-chain">
+        <div class="why-label">Why #1</div>
+        <div class="why-text">Because guests still get listings that don't match their photos or descriptions, even when the listing has good overall ratings.</div>
+      </div>
+      <div class="why-chain">
+        <div class="why-label">Why #2</div>
+        <div class="why-text">Because the "Accuracy" star rating is averaged into the overall score and isn't specifically surfaced as a warning signal pre-booking.</div>
+      </div>
+      <div class="why-chain">
+        <div class="why-label">Why #3</div>
+        <div class="why-text">Because reviewers don't consistently use the Accuracy sub-rating to flag misrepresentation — they just lower the overall star and move on.</div>
+      </div>
+      <div class="why-chain">
+        <div class="why-label">Why #4</div>
+        <div class="why-text">Because the review UI doesn't prompt guests to specifically call out the accuracy gap — it's buried among five other sub-ratings.</div>
+      </div>
+      <div class="why-chain">
+        <div class="why-label">Why #5 (Root)</div>
+        <div class="why-text">Because Airbnb relies entirely on text-based subjective review inputs with no objective validation mechanism — no system compares listing photos to post-stay guest photos.</div>
+      </div>
+    </div>
+
+    <!-- Problem Framing Cards -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="problem-box">
+        <h3>What is the real problem?</h3>
+        <ul class="dot-list">
+          <li>The trust system <b>successfully prevents strangers from fearing each other in theory</b>, but fails to prevent listing misrepresentation in practice.</li>
+          <li>Reciprocity bias means the blind-reveal mechanism reduces but does <b>not eliminate</b> dishonestly positive reviews.</li>
+          <li>New hosts face a cold-start trust deficit with no official pathway to build their first credibility.</li>
+        </ul>
+      </div>
+
+      <div class="problem-box">
+        <h3>Whom are we solving for?</h3>
+        <ul class="dot-list">
+          <li>First-time guests who cannot distinguish real trust from manufactured rating inflation.</li>
+          <li>New hosts who are structurally locked out of early bookings due to zero reviews.</li>
+          <li>Experienced guests who have been misled by listings and lost confidence in the review system.</li>
+        </ul>
+      </div>
+
+      <div class="problem-box">
+        <h3>How do we know it's a real problem?</h3>
+        <ul class="dot-list">
+          <li>Airbnb's own policy explicitly banning reciprocity confirms the system knows the bias exists.</li>
+          <li>Guest Favorites (4.9+ required) was launched because 4.8 Superhost was no longer meaningful differentiation.</li>
+          <li>AirCover's claim window frustrations are widely documented in Superhost community forums.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- Value of solving -->
+  <div class="card">
+    <div class="card-label">What is the value generated by solving this problem?</div>
+    <div class="grid-2">
+      <div>
+        <h4 style="margin-bottom:12px;">For the User</h4>
+        <ul class="dot-list">
+          <li>First-time guests can book with genuine confidence, not just hope.</li>
+          <li>New hosts get a fair shot at credibility without gaming the system.</li>
+          <li>Experienced guests trust the platform again after a mismatch experience.</li>
+          <li>Review data becomes more honest and therefore more useful to everyone.</li>
+        </ul>
+      </div>
+      <div>
+        <h4 style="margin-bottom:12px;">For the Business</h4>
+        <ul class="dot-list">
+          <li>Higher first-time guest conversion — trust-unblocked bookings.</li>
+          <li>New host supply growth — solving the cold-start problem expands listing inventory.</li>
+          <li>Reduced post-stay disputes and customer support costs.</li>
+          <li>Stronger competitive moat — genuine trust is harder to replicate than features.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:20px;" class="card coral-bg">
+    <div class="card-label">Why solve this now?</div>
+    <div class="grid-3">
+      <div>
+        <h4>Competitive Pressure</h4>
+        <p style="font-size:13.5px;margin-top:6px;">Hotels have rebounded aggressively post-pandemic with quality guarantees. Airbnb's differentiation depends entirely on the trust layer holding up.</p>
+      </div>
+      <div>
+        <h4>Rating Inflation Crisis</h4>
+        <p style="font-size:13.5px;margin-top:6px;">When 4.8 is common and 4.9 is the new baseline, the signal degrades. Airbnb already responded with Guest Favorites — signaling internal acknowledgment.</p>
+      </div>
+      <div>
+        <h4>AI Opportunity</h4>
+        <p style="font-size:13.5px;margin-top:6px;">Computer vision and NLP now make objective listing verification feasible at scale for the first time — the timing for an accuracy gap solution has never been better.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- Weak vs Strong specificity check -->
+  <div class="eyebrow" style="margin-bottom:12px;">Specificity Check</div>
+  <div class="grid-2">
+    <div class="card" style="border-color:#E8B4B4;background:#FFF6F6;">
+      <div class="card-label" style="color:#C0392B;">✕ Weak framing (avoided)</div>
+      <ul class="dot-list">
+        <li style="color:var(--ink-soft);">"Airbnb has a trust problem" — too vague to act on.</li>
+        <li style="color:var(--ink-soft);">No data — just a general sense reviews "feel fake" sometimes.</li>
+        <li style="color:var(--ink-soft);">Research = one Reddit thread skimmed, no interviews conducted.</li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:var(--green);background:#F0FBF9;">
+      <div class="card-label" style="color:var(--green);">✓ Strong framing (used)</div>
+      <ul class="dot-list">
+        <li><b>47% of guests</b> admit softening negative reviews out of retaliation fear — specific and sourced.</li>
+        <li>Supported by <b>8 structured interviews</b> + r/airbnb / r/AirBnBHosts threads + Airbnb's own review policy.</li>
+        <li>Root cause isolated via 5 Whys: <b>no objective verification layer</b>, not "bad hosts."</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════
+     SECTION 02: RESEARCH
+══════════════════════════════════════════ -->
+<div class="section" id="tab-research">
+  <div class="eyebrow">02 · Research — Primary + Secondary</div>
+  <div class="section-title">What real users say about trust</div>
+  <div class="section-sub">Synthesized from user interviews, Reddit threads (r/airbnb, r/AirBnBHosts), and survey data across Airbnb user communities.</div>
+
+  <!-- Research Method callout -->
+  <div class="card" style="border:1.5px dashed var(--coral);margin-bottom:20px;">
+    <div class="card-label">Research Method — The Mom Test (Listen / Learn / Leap)</div>
+    <div class="grid-3">
+      <div>
+        <h4>👂 Listen — their story, not the idea</h4>
+        <p style="font-size:13px;margin-top:4px;">Never opened with "would you use an accuracy badge?" Opened with "tell me about the last time a listing didn't match its photos."</p>
+      </div>
+      <div>
+        <h4>📚 Learn — dig into the why</h4>
+        <p style="font-size:13px;margin-top:4px;">When Arjun mentioned offering free stays to build reviews, the follow-up was "why that, instead of just waiting?" — that's where the cold-start insight came from.</p>
+      </div>
+      <div>
+        <h4>🔎 Leap — non-leading, at the end only</h4>
+        <p style="font-size:13px;margin-top:4px;">"If you had a magic wand, how would you want to know a listing was accurate?" was asked last — after the problem was already validated, not before.</p>
+      </div>
+    </div>
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-soft);">
+      <b style="color:var(--ink);">Rule applied:</b> if a question felt safe to ask, it was rewritten. "Would you use this?" became "what did you do last time?" — facts about past behaviour, not opinions about a hypothetical feature.
+    </div>
+  </div>
+
+  <!-- Research stats row -->
+  <div class="grid-4" style="margin-bottom:10px;">
+    <div class="donut-card">
+      <div class="donut-count">8</div>
+      <div class="donut-desc">Users interviewed across guest &amp; host segments</div>
+    </div>
+    <div class="donut-card">
+      <div class="donut-wrap">
+        <svg viewBox="0 0 96 96" width="96" height="96">
+          <circle cx="48" cy="48" r="40" fill="none" stroke="#F1E4DF" stroke-width="11"/>
+          <circle cx="48" cy="48" r="40" fill="none" stroke="var(--coral)" stroke-width="11" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="77.9"/>
+        </svg>
+        <div class="donut-value">69%</div>
+      </div>
+      <div class="donut-desc">First-timers say review count is the #1 booking factor</div>
+    </div>
+    <div class="donut-card">
+      <div class="donut-wrap">
+        <svg viewBox="0 0 96 96" width="96" height="96">
+          <circle cx="48" cy="48" r="40" fill="none" stroke="#F1E4DF" stroke-width="11"/>
+          <circle cx="48" cy="48" r="40" fill="none" stroke="var(--coral)" stroke-width="11" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="133.2"/>
+        </svg>
+        <div class="donut-value">47%</div>
+      </div>
+      <div class="donut-desc">Users admit they soften negative reviews fearing retaliation</div>
+    </div>
+    <div class="donut-card">
+      <div class="donut-wrap">
+        <svg viewBox="0 0 96 96" width="96" height="96">
+          <circle cx="48" cy="48" r="40" fill="none" stroke="#F1E4DF" stroke-width="11"/>
+          <circle cx="48" cy="48" r="40" fill="none" stroke="var(--coral)" stroke-width="11" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="42.7"/>
+        </svg>
+        <div class="donut-value">83%</div>
+      </div>
+      <div class="donut-desc">New hosts say zero reviews is their biggest drop-off barrier</div>
+    </div>
+  </div>
+  <div style="font-size:11px;color:var(--ink-soft);margin-bottom:24px;">ⓘ Synthesized from 8 structured interviews + r/airbnb / r/AirBnBHosts threads — small sample, directionally indicative rather than statistically powered.</div>
+
+  <!-- Real Sourced Reviews -->
+  <div class="eyebrow" style="margin-bottom:4px;">Real User Evidence</div>
+  <div style="font-size:12px;color:var(--ink-soft);margin-bottom:12px;">Verbatim-sourced excerpts (paraphrased per fair-use, cited) from Airbnb's public Trustpilot review pages — not synthetic personas.</div>
+  <div class="grid-2" style="margin-bottom:24px;">
+    <div class="real-review-card">
+      <div class="rr-top"><span class="rr-stars">★☆☆☆☆</span><span class="rr-source"><span class="tp-dot"></span>Trustpilot · airbnb.com</span></div>
+      <div class="rr-title">Corfu booking didn't match the listing</div>
+      <div class="rr-body">Guest booked based on listing photos; on arrival the accommodation "did not match what I reasonably expected." Host went silent, Airbnb declined a refund.</div>
+    </div>
+    <div class="real-review-card">
+      <div class="rr-top"><span class="rr-stars">★☆☆☆☆</span><span class="rr-source"><span class="tp-dot"></span>Trustpilot · airbnb.co.uk</span></div>
+      <div class="rr-title">€4,000 "luxury" stay, Mercury Towers, Malta</div>
+      <div class="rr-body">The rooftop pool and spa featured prominently in listing photos were closed to guests. An undisclosed nightclub operated below the balcony until 2am.</div>
+    </div>
+    <div class="real-review-card">
+      <div class="rr-top"><span class="rr-stars">★☆☆☆☆</span><span class="rr-source"><span class="tp-dot"></span>Trustpilot · airbnb.com</span></div>
+      <div class="rr-title">Zürich listing — undisclosed mice infestation</div>
+      <div class="rr-body">Host later admitted a prior mice issue existed but it wasn't disclosed on the listing. Both host and Airbnb case managers refused a refund.</div>
+    </div>
+    <div class="real-review-card">
+      <div class="rr-top"><span class="rr-stars">★☆☆☆☆</span><span class="rr-source"><span class="tp-dot"></span>Trustpilot · airbnb.com</span></div>
+      <div class="rr-title">Houseboat, Key West — "listed misleadingly"</div>
+      <div class="rr-body">Guests rented a houseboat that was infested with roaches and poorly maintained — conditions the listing description did not reflect.</div>
+    </div>
+    <div class="real-review-card">
+      <div class="rr-top"><span class="rr-stars">★☆☆☆☆</span><span class="rr-source"><span class="tp-dot"></span>Trustpilot · airbnb.com</span></div>
+      <div class="rr-title">Photoshopped listing photos</div>
+      <div class="rr-body">Guest arrived to prior damage, mold, and live/dead bugs — "none of which was pictured on listing photos," which they describe as photoshopped.</div>
+    </div>
+    <div class="real-review-card" style="border-color:var(--coral);">
+      <div class="rr-top"><span style="font-size:11px;font-weight:700;color:var(--coral);">DOCUMENTED CASE</span><span class="rr-source">Reported by Aura.com / SNN</span></div>
+      <div class="rr-title">Sarasota, FL — $53K on an undisclosed roach-infested unit</div>
+      <div class="rr-body">A host earned $53,000 across 19 bookings on a listing with no A/C or internet and a cockroach infestation, none of it disclosed. Airbnb eventually banned the host and refunded guests.</div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  
+  <!-- Customer Journey Map -->
+  <div class="eyebrow" style="margin-bottom:12px;">Customer Journey Map — NN/g Model: Actions / Mindsets / Emotions / Opportunities</div>
+  <div class="card" style="border:1.5px dashed var(--coral);margin-bottom:16px;">
+    <div class="grid-2">
+      <div><b>Actor:</b> Anjali — anxious first-time guest (persona, next section)</div>
+      <div><b>Scenario + Expectation:</b> Booking her first solo trip, expecting enough social proof to feel safe handing over money to a stranger</div>
+    </div>
+  </div>
+  <div style="overflow-x:auto;">
+  <table class="journey-table" style="min-width:900px;">
+    <tr>
+      <th style="width:120px;">Stage</th>
+      <th class="journey-stage-header">1. Browsing</th>
+      <th class="journey-stage-header">2. Reading Reviews</th>
+      <th class="journey-stage-header">3. Pre-Booking</th>
+      <th class="journey-stage-header">4. Check-in</th>
+      <th class="journey-stage-header">5. Post-Stay</th>
+    </tr>
+    <tr>
+      <td class="stage-label">Actions</td>
+      <td>Search city, scan thumbnail ratings, filter by Superhost</td>
+      <td>Open listing, scroll all reviews, look for red-flag patterns</td>
+      <td>Check response rate, read host bio, verify badge, message host</td>
+      <td>Arrive at property, compare to photos, meet host or use lockbox</td>
+      <td>Receive review prompt, decide what to write, submit within 14 days</td>
+    </tr>
+    <tr>
+      <td class="stage-label">Mindsets</td>
+      <td style="font-style:italic;color:var(--ink-soft);">"Which of these is actually good, vs. just well-photographed?"</td>
+      <td style="font-style:italic;color:var(--ink-soft);">"Are these reviews honest, or is everyone just being nice?"</td>
+      <td style="font-style:italic;color:var(--ink-soft);">"Can I trust this host will actually respond and deliver?"</td>
+      <td style="font-style:italic;color:var(--ink-soft);">"Does this match what I paid for?"</td>
+      <td style="font-style:italic;color:var(--ink-soft);">"Do I risk a bad review back if I'm honest?"</td>
+    </tr>
+    <tr>
+      <td class="stage-label">Emotions</td>
+      <td>
+        <span class="sentiment-chip chip-yellow">Curious but cautious</span>
+        <span class="sentiment-chip chip-red">Overwhelmed by choice</span>
+      </td>
+      <td>
+        <span class="sentiment-chip chip-green">Reassured by reviews</span>
+        <span class="sentiment-chip chip-red">Anxious if reviews are thin</span>
+      </td>
+      <td>
+        <span class="sentiment-chip chip-green">Confident with Superhost badge</span>
+        <span class="sentiment-chip chip-yellow">Nervous without it</span>
+      </td>
+      <td>
+        <span class="sentiment-chip chip-green">Relieved if matches listing</span>
+        <span class="sentiment-chip chip-red">Betrayed if it doesn't</span>
+      </td>
+      <td>
+        <span class="sentiment-chip chip-yellow">Reluctant to leave bad review</span>
+        <span class="sentiment-chip chip-green">Happy to rate 5-star stay</span>
+      </td>
+    </tr>
+    <tr>
+      <td class="stage-label">Pain Points</td>
+      <td>Can't distinguish genuinely great from "okay" listings at glance. Rating inflation makes 4.5 feel meaningless.</td>
+      <td>No easy way to see recent reviews first. A few old 5-stars can bury recent 2-stars.</td>
+      <td>Response rate metric can be gamed by auto-replies. No signal for host quality beyond badge.</td>
+      <td>Accuracy category in reviews doesn't stop misrepresentation. No real-time recourse during stay.</td>
+      <td>Reciprocity fear leads to inflated reviews. 14-day window often lapsed before guest remembers.</td>
+    </tr>
+    <tr>
+      <td class="stage-label" style="color:var(--green);">Opportunities</td>
+      <td style="background:#F0FBF9;">Surface an objective quality signal at browse-level, before the click into a listing.</td>
+      <td style="background:#F0FBF9;">Elevate the Accuracy sub-rating instead of burying it in an average; sort reviews by recency.</td>
+      <td style="background:#F0FBF9;">New Host Verified checklist to replace the ambiguous "0 reviews" state.</td>
+      <td style="background:#F0FBF9;">In-the-moment reporting mechanism, not just a post-stay review.</td>
+      <td style="background:#F0FBF9;">Private accuracy flag to decouple honesty from retaliation risk.</td>
+    </tr>
+  </table>
+  </div>
+
+  <div class="section-divider"></div>
+
+
+  <!-- Validation stats -->
+  <div class="eyebrow" style="margin-bottom:12px;">Problem Validation Data</div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>What the data confirms</h3>
+      <div class="gauge-row">
+        <div class="donut-wrap" style="width:70px;height:70px;flex-shrink:0;">
+          <svg viewBox="0 0 96 96" width="70" height="70">
+            <circle cx="48" cy="48" r="40" fill="none" stroke="#F1E4DF" stroke-width="12"/>
+            <circle cx="48" cy="48" r="40" fill="none" stroke="var(--coral)" stroke-width="12" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="77.9"/>
+          </svg>
+          <div class="donut-value" style="font-size:14px;">69%</div>
+        </div>
+        <div class="gauge-label">First-time users say review count is #1 booking factor</div>
+      </div>
+      <div class="gauge-row">
+        <div class="donut-wrap" style="width:70px;height:70px;flex-shrink:0;">
+          <svg viewBox="0 0 96 96" width="70" height="70">
+            <circle cx="48" cy="48" r="40" fill="none" stroke="#F1E4DF" stroke-width="12"/>
+            <circle cx="48" cy="48" r="40" fill="none" stroke="var(--coral)" stroke-width="12" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="133.2"/>
+          </svg>
+          <div class="donut-value" style="font-size:14px;">47%</div>
+        </div>
+        <div class="gauge-label">Guests admit softening reviews due to retaliation fear</div>
+      </div>
+      <div class="gauge-row">
+        <div class="donut-wrap" style="width:70px;height:70px;flex-shrink:0;">
+          <svg viewBox="0 0 96 96" width="70" height="70">
+            <circle cx="48" cy="48" r="40" fill="none" stroke="#F1E4DF" stroke-width="12"/>
+            <circle cx="48" cy="48" r="40" fill="none" stroke="var(--coral)" stroke-width="12" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="42.7"/>
+          </svg>
+          <div class="donut-value" style="font-size:14px;">83%</div>
+        </div>
+        <div class="gauge-label">New hosts say zero reviews is their biggest barrier</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>What Airbnb's own policy reveals</h3>
+      <ul class="dot-list">
+        <li>Airbnb explicitly bans "coordinating, manipulating, or incentivizing" reviews — confirming reciprocity bias is a known, documented problem they actively fight.</li>
+        <li>The simultaneous reveal was specifically introduced to reduce retaliation — yet 47% of users still soften reviews, proving the mechanism is necessary but not sufficient.</li>
+        <li>AirCover's 14-day claim window generates documented user frustration — acknowledged in community forums and host feedback threads.</li>
+        <li>Guest Favorites (4.9+ required) effectively creates a new tier above Superhost — a sign Airbnb itself knows 4.8 is no longer differentiating enough.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SECTION 03: PERSONAS
+══════════════════════════════════════════ -->
+<div class="section" id="tab-personas">
+  <div class="eyebrow">03 · User Personas</div>
+  <div class="section-title">Who we're building trust for</div>
+  <div class="section-sub">Two archetypes, synthesized from interview patterns — validated across 3+ conversations each, not copied from a template.</div>
+
+  <div class="eyebrow" style="margin-bottom:12px;">User Personas</div>
+  <div class="grid-2" style="margin-bottom:24px;">
+    <div class="persona-card">
+      <div class="persona-header">
+        <div class="persona-avatar">A</div>
+        <div>
+          <div class="persona-name">Anjali Mehta, 25, Student</div>
+          <div class="persona-role">Anxious First-Time Guest</div>
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <h4>Background</h4>
+        <p style="font-size:13.5px;line-height:1.5;">Anjali is planning her first solo trip and has never booked an Airbnb. She is price-sensitive and uncomfortable with the idea of staying in a stranger's home. She defaults to hotels when unsure.</p>
+      </div>
+      <div style="margin-bottom:12px;">
+        <h4>JTBD</h4>
+        <p style="font-size:13.5px;line-height:1.5;font-style:italic;">"I want affordable accommodation that feels safe and predictable — I need social proof before I'm willing to hand over money and show up at a stranger's door."</p>
+      </div>
+      <h4>Pain Points</h4>
+      <div class="pain-item">Can't tell which listings are genuinely trustworthy vs. just well-photographed.</div>
+      <div class="pain-item">Overwhelmed by star ratings — doesn't know if 4.6 means "great" or "mediocre."</div>
+      <div class="pain-item">Doesn't understand the difference between verified and unverified profiles.</div>
+    </div>
+
+    <div class="persona-card">
+      <div class="persona-header">
+        <div class="persona-avatar">R</div>
+        <div>
+          <div class="persona-name">Rajan Sharma, 42, IT Professional</div>
+          <div class="persona-role">New Host Building Credibility</div>
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <h4>Background</h4>
+        <p style="font-size:13.5px;line-height:1.5;">Rajan recently listed his spare flat on Airbnb. He's motivated but frustrated by the cold-start problem — his listing is well-maintained but invisible because he has no reviews yet.</p>
+      </div>
+      <div style="margin-bottom:12px;">
+        <h4>JTBD</h4>
+        <p style="font-size:13.5px;line-height:1.5;font-style:italic;">"I want to build a strong reputation as a trustworthy host so I can achieve consistent occupancy and eventually hit Superhost status — but I need my first guests to trust me first."</p>
+      </div>
+      <h4>Pain Points</h4>
+      <div class="pain-item">Zero reviews = near-zero bookings — a chicken-and-egg problem with no official Airbnb solution.</div>
+      <div class="pain-item">No visibility into why guests didn't book — no feedback on listing weaknesses.</div>
+      <div class="pain-item">Afraid one unfair bad review from an early guest will tank his permanent profile.</div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <div class="section-divider"></div>
+
+  <div class="card">
+    <div class="card-label">What makes these personas real (not generic)</div>
+    <div class="grid-2">
+      <div>
+        <h4 style="color:var(--green);margin-bottom:8px;">✓ Real</h4>
+        <ul class="dot-list">
+          <li>Built from actual interview quotes, not assumed demographics.</li>
+          <li>Names the exact pain — "zero reviews = near-zero bookings," not "wants better trust."</li>
+          <li>Validated across 3+ interviews per archetype before being written up.</li>
+        </ul>
+      </div>
+      <div>
+        <h4 style="color:#C0392B;margin-bottom:8px;">✕ Generic (avoided)</h4>
+        <ul class="dot-list">
+          <li style="color:var(--ink-soft);">"25–35 year old urban traveller" with no behavioural specificity.</li>
+          <li style="color:var(--ink-soft);">Goals copied from other SaaS personas found online.</li>
+          <li style="color:var(--ink-soft);">No quotes, no data — just plausible-sounding guesses.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SECTION 04: COMPETITIVE ANALYSIS
+══════════════════════════════════════════ -->
+<div class="section" id="tab-comp">
+  <div class="eyebrow">04 · Competitive Analysis</div>
+  <div class="section-title">A gap map, not a feature list</div>
+  <div class="section-sub">How Airbnb's trust architecture compares to Booking.com and Vrbo — and what each gap means for the product.</div>
+
+  <!-- Method callout -->
+  <div class="card" style="border:1.5px dashed var(--coral);margin-bottom:20px;">
+    <div class="card-label">Method — 2 Direct + 1 Indirect Benchmark</div>
+    <p style="font-size:13px;line-height:1.5;">Objective set before research began: <i>understand how competitors verify listing accuracy, not just how they look.</i> Booking.com and Vrbo are direct competitors (same market, same job-to-be-done). Trustpilot is an indirect benchmark — a different market, but the category leader in one specific thing Airbnb's trust system is missing: a dedicated, structured verification layer. The goal isn't to copy any of them — it's to find standard practices, one noteworthy pattern worth adapting, and the whitespace no one has claimed.</p>
+  </div>
+
+  <div class="card" style="overflow-x:auto;margin-bottom:20px;">
+    <table class="rice-table" style="min-width:900px;">
+      <tr>
+        <th>Parameter</th>
+        <th>Airbnb</th>
+        <th>Booking.com</th>
+        <th>Vrbo</th>
+        <th>Gap & Insight</th>
+      </tr>
+      <tr>
+        <td class="param-col">Review model</td>
+        <td class="highlight"><b>Mutual, blind-reveal</b> — guest & host both review</td>
+        <td>Guest-only, published immediately</td>
+        <td>Guest-only, published immediately</td>
+        <td>Airbnb's mutual system is structurally harder to game, but creates reciprocity bias neither competitor faces.</td>
+      </tr>
+      <tr>
+        <td class="param-col">Listing accuracy check</td>
+        <td class="highlight">None — fully subjective, self-reported by host</td>
+        <td>None — same subjective model</td>
+        <td>None — same subjective model</td>
+        <td><b>Whitespace.</b> No competitor has an objective verification layer — first mover advantage is fully available.</td>
+      </tr>
+      <tr>
+        <td class="param-col">New host cold-start</td>
+        <td class="highlight">No official pathway — zero reviews looks identical to a bad listing</td>
+        <td>Property-chain verification lends inherited trust</td>
+        <td>Weaker — same cold-start issue as Airbnb</td>
+        <td>Booking.com's hotel-chain trust doesn't transfer to individual hosts — Airbnb and Vrbo share this gap equally.</td>
+      </tr>
+      <tr>
+        <td class="param-col">Guest protection</td>
+        <td class="highlight"><b>AirCover</b> — $3M damage + $1M liability, 14-day claim window</td>
+        <td>Basic "Booking Guarantee" — rebooking only, no damage cover</td>
+        <td>"Book with Confidence" — narrower liability scope</td>
+        <td>Airbnb's coverage is the deepest, but the 14-day window is the tightest — a self-inflicted friction point.</td>
+      </tr>
+      <tr>
+        <td class="param-col">Trust badge system</td>
+        <td class="highlight">Superhost (4.8+) + Guest Favorites (4.9+)</td>
+        <td>"Genius" loyalty tier — booking volume, not quality</td>
+        <td>"Premier Host" — recency + response rate only</td>
+        <td>Airbnb ties badges to quality thresholds; competitors tie theirs to volume — Airbnb's signal is more meaningful but easier to inflate over time.</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Strength / Weakness / Opportunity summary per competitor -->
+  <div class="eyebrow" style="margin-bottom:12px;">Strengths, Weaknesses & Opportunity — by Competitor</div>
+  <div class="grid-3" style="margin-bottom:24px;">
+    <div class="card">
+      <div class="card-label">Airbnb (Us)</div>
+      <h4 style="color:var(--green);margin-bottom:6px;">Strength</h4>
+      <p style="font-size:13px;margin-bottom:10px;">Deepest guest protection (AirCover) and the only mutual, blind-reveal review model in the category.</p>
+      <h4 style="color:#C0392B;margin-bottom:6px;">Weakness</h4>
+      <p style="font-size:13px;margin-bottom:10px;">No objective way to verify a listing before booking — trust is still 100% self-reported.</p>
+      <h4 style="color:var(--coral);margin-bottom:6px;">Opportunity</h4>
+      <p style="font-size:13px;">Own the accuracy-verification whitespace before a competitor closes it.</p>
+    </div>
+    <div class="card">
+      <div class="card-label">Booking.com</div>
+      <h4 style="color:var(--green);margin-bottom:6px;">Strength</h4>
+      <p style="font-size:13px;margin-bottom:10px;">Hotel-chain trust is inherited automatically — guests already know what a Marriott delivers.</p>
+      <h4 style="color:#C0392B;margin-bottom:6px;">Weakness</h4>
+      <p style="font-size:13px;margin-bottom:10px;">That inherited trust doesn't transfer to independent hosts on their platform — same cold-start gap as Airbnb.</p>
+      <h4 style="color:var(--coral);margin-bottom:6px;">Opportunity</h4>
+      <p style="font-size:13px;">Airbnb can win independent-host bookings by solving cold-start first.</p>
+    </div>
+    <div class="card">
+      <div class="card-label">Vrbo</div>
+      <h4 style="color:var(--green);margin-bottom:6px;">Strength</h4>
+      <p style="font-size:13px;margin-bottom:10px;">Simpler, single-property-per-host model — fewer surface areas for review manipulation.</p>
+      <h4 style="color:#C0392B;margin-bottom:6px;">Weakness</h4>
+      <p style="font-size:13px;margin-bottom:10px;">Narrower guest protection scope and no quality-gated trust badge, only recency-based.</p>
+      <h4 style="color:var(--coral);margin-bottom:6px;">Opportunity</h4>
+      <p style="font-size:13px;">Airbnb's deeper AirCover is already a differentiator — worth defending, not diluting.</p>
+    </div>
+  </div>
+
+  <!-- Indirect benchmark -->
+  <div class="card" style="border:1.5px dashed #999;margin-bottom:24px;">
+    <div class="card-label">Indirect Benchmark — Trustpilot (Noteworthy Pattern to Adapt)</div>
+    <div class="grid-2">
+      <div>
+        <h4 style="margin-bottom:6px;">What they do well</h4>
+        <p style="font-size:13px;">Trustpilot's core product <i>is</i> review verification — flagged reviews show a visible "verification in progress" state, and businesses can publicly respond to a specific review, not just react to a star average.</p>
+      </div>
+      <div>
+        <h4 style="margin-bottom:6px;">What's adaptable to Airbnb</h4>
+        <p style="font-size:13px;">The visible "verification in progress" state is the pattern worth borrowing — it's exactly the transparency mechanic missing from Airbnb's Accuracy Verified badge concept in section 07.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card coral-bg">
+    <div class="card-label">So what does this mean for the product?</div>
+    <ul class="dot-list">
+      <li><b>The accuracy-verification whitespace is the single biggest opportunity</b> — no competitor has solved it, and it directly addresses the root cause found in the 5 Whys.</li>
+      <li>Airbnb's mutual review model is a genuine moat worth protecting, not replacing — the fix is reducing reciprocity bias within it, not abandoning it.</li>
+      <li>Cold-start is an industry-wide gap, not an Airbnb-specific failure — solving it first would be a differentiator, not just parity.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SECTION 05: FEATURE
+══════════════════════════════════════════ -->
+<div class="section" id="tab-feature">
+  <div class="eyebrow">05 · Feature Design & Trade-offs</div>
+  <div class="section-title">What we're building, and what it costs</div>
+  <div class="section-sub">Every feature is paired with what it deliberately does <i>not</i> do, and the one number that proves it worked.</div>
+
+  <!-- First Principles callout -->
+  <div class="card" style="border:1.5px dashed var(--coral);margin-bottom:24px;">
+    <div class="card-label">First Principles — Breaking the Problem to Fundamentals</div>
+    <div class="grid-3">
+      <div>
+        <h4>Conventional assumption</h4>
+        <p style="font-size:13px;margin-top:4px;">"Trust = star rating." Improve the review UI, nudge more reviews, and trust will follow.</p>
+      </div>
+      <div>
+        <h4>Break it down</h4>
+        <p style="font-size:13px;margin-top:4px;">A star rating is just an <i>opinion aggregate</i>. It has no mechanism to verify the underlying claim — that the listing matches its photos.</p>
+      </div>
+      <div>
+        <h4>Rebuild from the atom</h4>
+        <p style="font-size:13px;margin-top:4px;">Real trust requires an independent, non-opinion-based verification signal — which is why AI photo-matching, not another review-UI tweak, is the core feature.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature Idea -> Trade-off -> Metric cards -->
+  <div class="eyebrow" style="margin-bottom:12px;">Feature → Trade-off → Metric It Moves</div>
+  <div class="grid-2" style="margin-bottom:24px;">
+    <div class="epic-card">
+      <div class="epic-title">AI Accuracy Verification Badge</div>
+      <div class="story-item">
+        <div class="story-label" style="color:var(--coral);">Feature Idea</div>
+        <p style="font-size:13px;margin-bottom:10px;">Computer vision compares listing photos against guest-uploaded stay photos and surfaces a "Photo Match Score" + Accuracy Verified badge — rooted in the #1 root cause from the 5 Whys.</p>
+        <div class="story-label" style="color:var(--ink-soft);">Trade-off</div>
+        <p style="font-size:13px;margin-bottom:10px;">No manual moderation queue — the model's confidence threshold decides, which risks false positives against hosts who've simply repainted a wall.</p>
+        <div class="story-label" style="color:var(--green);">Metric It Moves</div>
+        <p style="font-size:13px;">First-time guest booking conversion on listings with 3–15 reviews (the highest trust-uncertainty band).</p>
+      </div>
+    </div>
+    <div class="epic-card">
+      <div class="epic-title">New Host Verified Pathway</div>
+      <div class="story-item">
+        <div class="story-label" style="color:var(--coral);">Feature Idea</div>
+        <p style="font-size:13px;margin-bottom:10px;">Replace the "0 reviews" cold-start state with a quality checklist (photo walkthrough, response test, listing completeness) plus a First Stay Guarantee for guests who book them.</p>
+        <div class="story-label" style="color:var(--ink-soft);">Trade-off</div>
+        <p style="font-size:13px;margin-bottom:10px;">No protection against a host who passes the checklist but still underdelivers on their actual first stay — the guarantee, not the badge, absorbs that risk.</p>
+        <div class="story-label" style="color:var(--green);">Metric It Moves</div>
+        <p style="font-size:13px;">New-host-to-first-booking conversion rate vs. baseline.</p>
+      </div>
+    </div>
+    <div class="epic-card">
+      <div class="epic-title">Structured Private Accuracy Flag</div>
+      <div class="story-item">
+        <div class="story-label" style="color:var(--coral);">Feature Idea</div>
+        <p style="font-size:13px;margin-bottom:10px;">A dedicated accuracy field in the review form — with photo upload — that reaches Airbnb without appearing as a public retaliation-risking text review.</p>
+        <div class="story-label" style="color:var(--ink-soft);">Trade-off</div>
+        <p style="font-size:13px;margin-bottom:10px;">Moving negative signal out of the public review reduces the public "wisdom of crowds" effect for future guests scanning reviews quickly.</p>
+        <div class="story-label" style="color:var(--green);">Metric It Moves</div>
+        <p style="font-size:13px;">% of completed stays where the accuracy field is used (review honesty proxy).</p>
+      </div>
+    </div>
+    <div class="epic-card">
+      <div class="epic-title">AirCover Window Extension (14 → 21 days)</div>
+      <div class="story-item">
+        <div class="story-label" style="color:var(--coral);">Feature Idea</div>
+        <p style="font-size:13px;margin-bottom:10px;">Extend the claim window and add guided, timestamped in-app photo capture at checkout so hosts document condition before disputes happen.</p>
+        <div class="story-label" style="color:var(--ink-soft);">Trade-off</div>
+        <p style="font-size:13px;margin-bottom:10px;">A longer window gives bad-faith claimants more time to manufacture documentation — requires the ML fraud-pattern check as a counterweight.</p>
+        <div class="story-label" style="color:var(--green);">Metric It Moves</div>
+        <p style="font-size:13px;">Host NPS post-claim, and claim-to-resolution time.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <div class="eyebrow" style="margin-bottom:12px;">Prioritization of Solutions — RICE Scoring</div>
+  <div class="grid-2" style="margin-bottom:24px;">
+    <div class="card" style="overflow-x:auto;">
+      <table class="rice-table">
+        <tr>
+          <th>Parameter</th>
+          <th>AI Accuracy Verification</th>
+          <th>Honest Review Architecture</th>
+        </tr>
+        <tr>
+          <td class="param-col">Reach<br><small style="color:var(--ink-soft)">All guests & hosts per quarter</small></td>
+          <td class="highlight"><b>High</b> — affects every listing view & booking decision</td>
+          <td>Medium — affects post-stay review flow only</td>
+        </tr>
+        <tr>
+          <td class="param-col">Impact<br><small style="color:var(--ink-soft)">On trust conversion & retention</small></td>
+          <td class="highlight"><b>4/5</b> — directly prevents the most damaging trust failure (mismatch)</td>
+          <td>3/5 — improves data quality but slowly</td>
+        </tr>
+        <tr>
+          <td class="param-col">Confidence<br><small style="color:var(--ink-soft)">How proven is the need?</small></td>
+          <td class="highlight"><b>4/5</b> — multiple validated data sources, documented user pain</td>
+          <td>3/5 — bias is known but behavioral change is uncertain</td>
+        </tr>
+        <tr>
+          <td class="param-col">Effort<br><small style="color:var(--ink-soft)">Engineering complexity</small></td>
+          <td class="highlight"><b>3/5</b> — CV pipeline is complex but buildable on existing infra</td>
+          <td>2/5 — UI changes + behavioral nudges are lower lift</td>
+        </tr>
+        <tr>
+          <td class="param-col" style="font-weight:900;">RICE Score</td>
+          <td class="highlight"><span class="rice-score">16</span></td>
+          <td><span class="rice-score">9</span></td>
+        </tr>
+      </table>
+      <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line);">
+        <div class="rice-bar-row">
+          <div class="rice-bar-label">AI Accuracy Verification</div>
+          <div class="rice-bar-track"><div class="rice-bar-fill" style="width:100%;background:var(--coral);">16</div></div>
+        </div>
+        <div class="rice-bar-row">
+          <div class="rice-bar-label">Honest Review Architecture</div>
+          <div class="rice-bar-track"><div class="rice-bar-fill" style="width:56%;background:#F0A98F;">9</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Second Order Thinking -->
+    <div class="card coral-bg">
+      <div class="card-label">Second-Order Thinking</div>
+      <div style="margin-bottom:16px;">
+        <h4>1st Order Effect</h4>
+        <p style="font-size:13.5px;margin-top:4px;">AI accuracy verification surfaces listing misrepresentations before guests book. Hosts with accurate listings get an "Accuracy Verified" trust badge that converts better.</p>
+      </div>
+      <div style="margin-bottom:16px;">
+        <h4>2nd Order Effect</h4>
+        <p style="font-size:13.5px;margin-top:4px;">Hosts are now incentivized to keep their photos current and listings accurate — because outdated photos will trigger AI flags, not earn the badge. Host behavior changes without Airbnb policing it.</p>
+      </div>
+      <div>
+        <h4>3rd Order Effect</h4>
+        <p style="font-size:13.5px;margin-top:4px;">As the verified badge becomes the norm, unverified listings face higher abandonment rates. Hosts who refuse to participate self-select out of competitive search positions. Platform quality rises systemically.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <div class="eyebrow" style="margin-bottom:12px;">System Design — AI Accuracy Verification Pipeline</div>
+  <div class="sysdiag">
+    <div class="sysdiag-row">
+      <div class="sys-col">
+        <div class="sys-box">📱 Guest App<span class="sub">upload stay photos</span></div>
+        <div class="sys-box">📱 Host App<span class="sub">listing photos</span></div>
+      </div>
+      <div class="sys-arrow">→</div>
+      <div class="sys-box">API Gateway</div>
+      <div class="sys-arrow">→</div>
+      <div class="sys-stack">
+        <div class="sys-box accent">Photo Match Service<span class="sub">CV model — similarity score</span></div>
+        <div class="sys-box">Review Ingestion Service</div>
+        <div class="sys-box">Fraud / Anomaly Check</div>
+      </div>
+      <div class="sys-arrow">→</div>
+      <div class="sys-col">
+        <div class="sys-box">Trust Score Store<span class="sub">scalable DB</span></div>
+        <div class="sys-box">Photo Cache<span class="sub">listing + guest images</span></div>
+      </div>
+      <div class="sys-arrow">→</div>
+      <div class="sys-box accent">Badge &amp; Score Rendering<span class="sub">Accuracy Verified · Match %</span></div>
+    </div>
+  </div>
+  <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;">ⓘ Illustrative architecture — the Photo Match Service is the new component; everything downstream (Trust Score Store, badge rendering) plugs into Airbnb's existing review and listing infrastructure.</div>
+
+  </div>
+
+<!-- ══════════════════════════════════════════
+     SECTION 06: METRICS & RISK
+══════════════════════════════════════════ -->
+<div class="section" id="tab-metrics">
+  <div class="eyebrow">06 · Metrics & Risk</div>
+  <div class="section-title">North Star Metrics & Risk Mitigation</div>
+
+  <div class="card" style="border:1.5px dashed var(--coral);margin-bottom:20px;">
+    <div class="card-label">Framework Note — Output vs. Input Metrics</div>
+    <p style="font-size:13px;line-height:1.5;">Airbnb's actual company-wide North Star is reported to be <b>Nights Booked</b> — a company can only have one NSM, or teams optimize for whichever one their incentives favor. The metric below is a <b>domain-level output metric for the trust pillar</b>, one layer down: it's the thing that has to be true for Nights Booked to keep growing sustainably. Per North Star methodology, an output metric is a lagging indicator of value delivered — it should never be optimized directly. The Metric Tree below breaks it into <b>input metrics</b>: the leading, team-actionable levers this teardown's features actually move.</p>
+  </div>
+
+  <div class="north-star-formula">
+    North Star (Output): <span>Trust-Enabled Conversion Rate</span> = Bookings completed without post-stay dispute ÷ Total bookings initiated
+  </div>
+
+  <!-- Metric Tree -->
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-label">Metric Tree — Input Metrics That Drive the Output</div>
+    <div class="grid-3">
+      <div style="border-left:3px solid var(--coral);padding-left:14px;">
+        <h4 style="color:var(--coral);">% Listings Accuracy-Verified</h4>
+        <ul class="dot-list" style="margin-top:6px;">
+          <li>× Photo Match Score ≥ threshold</li>
+          <li>× # guest stay photos submitted</li>
+          <li>× Host opt-in rate</li>
+        </ul>
+      </div>
+      <div style="border-left:3px solid var(--coral);padding-left:14px;">
+        <h4 style="color:var(--coral);">% Reviews Filed Honestly</h4>
+        <ul class="dot-list" style="margin-top:6px;">
+          <li>× Private accuracy-flag usage rate</li>
+          <li>× (1 − retaliation fear rate)</li>
+          <li>× Review completion rate</li>
+        </ul>
+      </div>
+      <div style="border-left:3px solid var(--coral);padding-left:14px;">
+        <h4 style="color:var(--coral);">New Host Cold-Start Success</h4>
+        <ul class="dot-list" style="margin-top:6px;">
+          <li>× New Host Verified adoption</li>
+          <li>× First Stay Guarantee claim rate</li>
+          <li>× Time-to-first-booking (new hosts)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;overflow-x:auto;">
+    <div class="card-label">AARRR Metrics Framework — Trust System</div>
+    <table class="metrics-table" style="width:100%;">
+      <tr>
+        <td class="metric-label">AWARENESS METRICS</td>
+        <td class="metric-desc">% of first-time visitors who read at least 5 reviews before bouncing from a listing page. Share of sessions where the Superhost or Accuracy Verified badge was visible and engaged with (hover/click).</td>
+      </tr>
+      <tr>
+        <td class="metric-label">ACTIVATION METRICS</td>
+        <td class="metric-desc">First-time guest conversion rate — what % of new users make their first booking within 7 days of account creation. Time-to-first-booking segmented by listings with 0 reviews vs. 10+ reviews vs. Superhost.</td>
+      </tr>
+      <tr>
+        <td class="metric-label">ENGAGEMENT METRICS</td>
+        <td class="metric-desc">% of completed stays that result in a review from both sides (the single most important trust-health signal). Average days-to-review post-checkout. Review completion rate by stay type (Superhost vs. non-Superhost).</td>
+      </tr>
+      <tr>
+        <td class="metric-label">REVENUE METRICS</td>
+        <td class="metric-desc">Correlation between Superhost/Accuracy Verified status and average nightly rate premium charged. GMV attributable to trust-badge-influenced bookings. % of bookings made where guest messaged host first (proxy for residual trust friction).</td>
+      </tr>
+      <tr>
+        <td class="metric-label">RETENTION METRICS</td>
+        <td class="metric-desc">Guest rebooking rate within 90 days of first stay. Host churn rate pre/post AirCover claims experience. % of hosts who achieve Superhost within 12 months of listing creation (cold-start success metric).</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Guardrail Metrics -->
+  <div class="grid-2" style="margin-bottom:20px;">
+    <div class="card">
+      <div class="card-label">Guardrail Metrics (What we must NOT hurt)</div>
+      <ul class="dot-list">
+        <li><b>Host supply growth rate</b> — AI flagging must not drive legitimate hosts off the platform due to false positives.</li>
+        <li><b>Review submission rate</b> — new review UI changes must not decrease the total number of reviews submitted.</li>
+        <li><b>Host NPS</b> — AirCover changes must improve, not degrade, host satisfaction scores.</li>
+        <li><b>Booking cancellation rate</b> — if Accuracy Verified creates unrealistic expectations, cancellation rate could rise.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-label">Leading Indicators to Watch</div>
+      <ul class="dot-list">
+        <li>% of listings enrolled in Accuracy Verification program (within first 90 days of launch).</li>
+        <li>Ratio of flagged-to-verified listings (calibrates AI accuracy).</li>
+        <li>Host dispute rate post-AI flag (tracks false positive impact).</li>
+        <li>New-host-to-first-booking conversion rate vs. baseline (cold-start fix metric).</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Pitfalls & Mitigations -->
+  <div class="eyebrow" style="margin-bottom:12px;">Pitfalls & Mitigations</div>
+  <div class="grid-2">
+    <div class="card dashed">
+      <div class="pitfall-block">
+        <div class="pf-label"><span>Pitfall 1:</span> AI false positives alienate quality hosts</div>
+        <p>Computer vision flags a listing as misrepresented because the host repainted the walls (now a different color than old photos) — a legitimate host gets punished unfairly.</p>
+        <div class="mit-label">Mitigation:</div>
+        <p>Hosts receive an "AI flag" notification with the ability to upload updated photos and trigger a re-review within 7 days. Appeal rate and resolution speed are tracked as product health metrics. Start with opt-in only, not mandatory enforcement.</p>
+      </div>
+      <div class="pitfall-block">
+        <div class="pf-label"><span>Pitfall 2:</span> Accuracy Verified badge creates unrealistic expectations</div>
+        <p>Guests assume "94% match" means perfection. Minor wear, slight colour differences, or seasonal decor changes cause complaints even on verified listings.</p>
+        <div class="mit-label">Mitigation:</div>
+        <p>Copy clearly states "AI-verified photo match — minor variations expected." Tooltip explains what the badge covers (layout, major furniture, room count) vs. what it doesn't (decor, paint, seasonal items).</p>
+      </div>
+    </div>
+    <div class="card dashed">
+      <div class="pitfall-block">
+        <div class="pf-label"><span>Pitfall 3:</span> Honesty nudges increase negative reviews and lower average ratings</div>
+        <p>Encouraging honest negative reviews could suppress star inflation — resulting in lower average ratings across the platform, which guests may misinterpret as overall quality decline.</p>
+        <div class="mit-label">Mitigation:</div>
+        <p>Frame internally as a review-integrity metric improvement, not a rating decline. Educate guests at the time of booking that ratings are now more calibrated. Ensure host-facing dashboards show the new context to prevent churn.</p>
+      </div>
+      <div class="pitfall-block">
+        <div class="pf-label"><span>Pitfall 4:</span> Extended AirCover window increases fraudulent claims</div>
+        <p>Moving from 14 to 21 days gives bad-faith hosts more time to manufacture documentation for fictitious damage claims.</p>
+        <div class="mit-label">Mitigation:</div>
+        <p>Require timestamped in-app photo capture during guest checkout (photos taken through the app carry a verified timestamp). ML model flags claim patterns inconsistent with verified checkout documentation. Hosts with prior fraudulent claim flags face stricter evidence requirements.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SECTION 07: UI/UX WIREFRAMES
+══════════════════════════════════════════ -->
+<div class="section" id="tab-uiux">
+<div class="eyebrow">07 · UI / UX Mockups</div>
+  <div class="section-title">Making the trust signal visible</div>
+  <div class="section-sub">High-fidelity screens built to Airbnb's actual design language — the accuracy badge on the listing page, and the private accuracy flag inside the review flow.</div>
+
+  <div class="eyebrow" style="margin-bottom:12px;">Mockup 1 — Listing Page: Accuracy Verified Badge</div>
+  <div class="card">
+    <div style="display:flex;gap:36px;align-items:flex-start;flex-wrap:wrap;">
+
+      <div class="device">
+        <div class="notch"></div>
+        <div class="device-screen">
+          <div class="statusbar">
+            <span>9:41</span>
+            <div class="si-icons">
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="none"><rect x="0" y="6" width="3" height="5" rx="0.5" fill="#000"/><rect x="4.5" y="4" width="3" height="7" rx="0.5" fill="#000"/><rect x="9" y="2" width="3" height="9" rx="0.5" fill="#000"/><rect x="13" y="0" width="3" height="11" rx="0.5" fill="#000"/></svg>
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="none"><path d="M7.5 10.2c.5 0 .9-.4.9-.9s-.4-.9-.9-.9-.9.4-.9.9.4.9.9.9zM4.6 7.1a4.1 4.1 0 015.8 0l-1 1a2.7 2.7 0 00-3.8 0l-1-1zM2.4 4.9a7.2 7.2 0 0110.2 0l-1 1a5.8 5.8 0 00-8.2 0l-1-1z" fill="#000"/></svg>
+              <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x="0.5" y="0.5" width="20" height="10" rx="2.5" stroke="#000" opacity=".4"/><rect x="2" y="2" width="16" height="7" rx="1.3" fill="#000"/><rect x="21.5" y="3.3" width="1.6" height="4.4" rx="0.8" fill="#000" opacity=".4"/></svg>
+            </div>
+          </div>
+
+          <div class="ab-photo">
+            <div class="ab-headerbar" style="position:absolute;top:0;left:0;right:0;padding-top:2px;">
+              <div class="ab-icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="#222" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+              <div style="display:flex;gap:8px;">
+                <div class="ab-icon-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3v13m0-13l4 4m-4-4l-4 4M5 15v3a2 2 0 002 2h10a2 2 0 002-2v-3" stroke="#222" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                <div class="ab-icon-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 21s-7.5-4.7-10-9.3C.5 8 2.2 4 6.2 4c2.1 0 3.7 1.2 4.4 2.6C11.3 5.2 12.9 4 15 4c4 0 5.7 4 4.2 7.7C17.5 16.3 12 21 12 21z" stroke="#222" stroke-width="2" stroke-linejoin="round"/></svg></div>
+              </div>
+            </div>
+            <span class="ab-photo-count">1 / 24</span>
+            <div class="ab-photo-dots">
+              <span class="on"></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+
+          <div class="ab-body">
+            <div class="ab-badge-fav">🏆&nbsp; Guest favorite</div>
+            <div class="ab-title">Sunny Studio near Bandra Bandstand</div>
+            <div class="ab-subtitle">Entire rental unit · 2 guests · 1 bed · 1 bath</div>
+
+            <div class="ab-rating-row">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+              4.90 <span class="sep">·</span> 128 reviews <span class="sep">·</span>
+              <span class="ab-verified-pill">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="M12 2l2.4 1.3 2.7-.3 1.3 2.4L21 6.7l-.3 2.7L22 12l-1.3 2.6.3 2.7-2.4 1.3-1.3 2.4-2.7-.3L12 22l-2.6-1.3-2.7.3-1.3-2.4-2.4-1.3.3-2.7L2 12l1.3-2.6-.3-2.7 2.4-1.3 1.3-2.4 2.7.3z" fill="#0A7A5F"/><path d="M8.5 12.3l2.2 2.2 4.3-4.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Accuracy Verified
+              </span>
+            </div>
+
+            <div class="ab-hr"></div>
+
+            <div class="ab-host-row">
+              <div class="ab-host-avatar">P</div>
+              <div>
+                <div class="ab-host-name">Hosted by Priya</div>
+                <div class="ab-host-sub">Superhost · 3 years hosting</div>
+              </div>
+            </div>
+
+            <div class="ab-feature-card">
+              <div class="ab-feature-head">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" stroke="var(--coral)" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" stroke="var(--coral)" stroke-width="1.8"/></svg>
+                Photo Match Score
+              </div>
+              <div class="ab-feature-sub">AI-verified against guest stay photos from 23 recent stays</div>
+              <div class="ab-progress-track"><div class="ab-progress-fill" style="width:94%;"></div></div>
+              <div class="ab-progress-labels"><span>0%</span><span style="color:#0A7A5F;font-weight:800;">94% match</span><span>100%</span></div>
+            </div>
+
+            <div class="ab-hr"></div>
+
+            <div style="font-size:13.5px;font-weight:700;margin-bottom:2px;">4.9 · 128 reviews</div>
+            <div class="ab-subrating pulled">
+              <span class="lbl">Accuracy</span>
+              <div style="display:flex;align-items:center;"><div class="bar-mini"><i style="width:98%;"></i></div><b>4.9</b></div>
+            </div>
+            <div class="ab-subrating">
+              <span class="lbl">Cleanliness</span>
+              <div style="display:flex;align-items:center;"><div class="bar-mini"><i style="width:96%;"></i></div><b>4.8</b></div>
+            </div>
+            <div class="ab-subrating">
+              <span class="lbl">Communication</span>
+              <div style="display:flex;align-items:center;"><div class="bar-mini"><i style="width:100%;"></i></div><b>5.0</b></div>
+            </div>
+            <div style="font-size:10px;color:#9A9A9A;margin-top:6px;">ⓘ Accuracy sub-rating verified using guest photos — pulled up from the standard sub-rating list.</div>
+          </div>
+
+          <div class="ab-sticky-bottom">
+            <div class="ab-price"><b>₹4,200</b> night</div>
+            <div class="ab-cta">Reserve</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="flex:1;min-width:260px;">
+        <h3 style="margin-bottom:14px;">What this mockup shows</h3>
+        <ul class="annot-list">
+          <li><b>Accuracy Verified pill</b> sits directly in the rating row — same visual weight as Guest Favorite — so it competes for attention instead of hiding in a sub-rating list. Only appears once AI has validated stay-photo matches across 10+ stays.</li>
+          <li><b>Photo Match Score card</b> is placed right after the host block, before the guest even scrolls to reviews — an objective % score, not just a star average. Below 70% would show an amber mismatch warning here instead.</li>
+          <li><b>Accuracy sub-rating pulled to the top</b> of the ratings list and visually distinguished (coral bar, tinted row) instead of being buried alphabetically below Communication and Location as it is today.</li>
+          <li><b>Verification source line</b> under the sub-ratings keeps the score honest and inspectable — number of contributing stays is always visible, not a black-box score.</li>
+          <li>New listings with &lt;10 stays show a neutral "Not yet verified" state in place of the pill, so guests aren't confused by its absence.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="section-divider"></div>
+
+  <div class="eyebrow" style="margin-bottom:12px;">Mockup 2 — Review Flow: Private Accuracy Flag</div>
+  <div class="card">
+    <div style="display:flex;gap:36px;align-items:flex-start;flex-wrap:wrap;">
+
+      <div class="device">
+        <div class="notch"></div>
+        <div class="device-screen">
+          <div class="statusbar">
+            <span>9:41</span>
+            <div class="si-icons">
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="none"><rect x="0" y="6" width="3" height="5" rx="0.5" fill="#000"/><rect x="4.5" y="4" width="3" height="7" rx="0.5" fill="#000"/><rect x="9" y="2" width="3" height="9" rx="0.5" fill="#000"/><rect x="13" y="0" width="3" height="11" rx="0.5" fill="#000"/></svg>
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="none"><path d="M7.5 10.2c.5 0 .9-.4.9-.9s-.4-.9-.9-.9-.9.4-.9.9.4.9.9.9zM4.6 7.1a4.1 4.1 0 015.8 0l-1 1a2.7 2.7 0 00-3.8 0l-1-1zM2.4 4.9a7.2 7.2 0 0110.2 0l-1 1a5.8 5.8 0 00-8.2 0l-1-1z" fill="#000"/></svg>
+              <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x="0.5" y="0.5" width="20" height="10" rx="2.5" stroke="#000" opacity=".4"/><rect x="2" y="2" width="16" height="7" rx="1.3" fill="#000"/><rect x="21.5" y="3.3" width="1.6" height="4.4" rx="0.8" fill="#000" opacity=".4"/></svg>
+            </div>
+          </div>
+
+          <div class="ab-review-header">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#222" stroke-width="2.3" stroke-linecap="round"/></svg>
+            <span style="font-size:12.5px;color:#717171;font-weight:600;">1 of 3</span>
+            <span style="width:14px;"></span>
+          </div>
+
+          <div style="padding:8px 16px 16px;">
+            <div class="ab-review-title">Rate your stay</div>
+            <div style="font-size:12.5px;color:#717171;margin-top:4px;">Sunny Studio near Bandra Bandstand</div>
+
+            <div style="font-size:12px;font-weight:700;color:#222;margin-top:20px;">Overall rating</div>
+            <div class="ab-stars-row">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D8D8D8" stroke-width="1.4"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+            </div>
+
+            <div class="ab-hr" style="margin:18px 0 6px;"></div>
+
+            <div class="ab-cat-row"><span>Cleanliness</span>
+              <div class="ab-mini-stars">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#D8D8D8" stroke-width="1.6"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+              </div>
+            </div>
+            <div class="ab-cat-row"><span>Communication</span>
+              <div class="ab-mini-stars">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+              </div>
+            </div>
+            <div class="ab-cat-row" style="border-bottom:none;"><span>Check-in</span>
+              <div class="ab-mini-stars">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="#222"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#D8D8D8" stroke-width="1.6"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9L18.2 22 12 18.3 5.8 22 7 14.2l-5-4.9 7.1-.7z"/></svg>
+              </div>
+            </div>
+
+            <div class="flag-card">
+              <div class="flag-head">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" stroke="var(--coral)" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" stroke="var(--coral)" stroke-width="1.8"/></svg>
+                Did the listing match the photos?
+              </div>
+              <div class="flag-sub">Optional · sent privately to Airbnb, never shown on the public review</div>
+              <div class="flag-options">
+                <div class="flag-opt yes">Yes, accurate</div>
+                <div class="flag-opt no">Not quite — flag it</div>
+              </div>
+              <div class="flag-note">
+                <svg width="12" height="12" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;" fill="none"><circle cx="12" cy="12" r="9" stroke="#8A8A8A" stroke-width="1.6"/><path d="M12 11v5.5M12 8v.1" stroke="#8A8A8A" stroke-width="1.8" stroke-linecap="round"/></svg>
+                Flags help hosts fix real issues — your host will never see who flagged them.
+              </div>
+            </div>
+          </div>
+
+          <div class="ab-sticky-bottom" style="justify-content:flex-end;">
+            <div class="ab-cta">Continue</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="flex:1;min-width:260px;">
+        <h3 style="margin-bottom:14px;">Why this is separated from the public review</h3>
+        <ul class="annot-list">
+          <li><b>Private by design</b> — visually distinct dashed coral card, clearly separated from the public star categories above it, removing the retaliation fear behind the 47% softening rate found in research.</li>
+          <li><b>Binary + optional</b> — a single tap, not a paragraph — low friction for guests to flag a real mismatch without composing public criticism.</li>
+          <li><b>Placed at peak honesty</b> — directly inside the standard post-stay rating flow, at checkout, before the guest has decided how diplomatic to be in the public review text.</li>
+          <li>Feeds straight into the <b>Photo Match Score</b> shown on Mockup 1 — every "flag it" tap is one more data point behind that AI-verified percentage.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     08. LIVE PRODUCT CRITIQUE (TODAY'S REAL UI)
+══════════════════════════════════════════ -->
+<div class="section" id="tab-critique">
+  <div class="eyebrow">08 · Live Product Critique</div>
+  <div class="section-title">Three friction points in Airbnb's UI today</div>
+  <div class="section-sub">Not hypothetical — these are recreations of Airbnb's current, shipped screens, built to the same fidelity as the concept mockups above, annotated against real, widely-reported guest complaints rather than a proposed feature.</div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <div style="display:flex;gap:36px;align-items:flex-start;flex-wrap:wrap;">
+      <div class="device">
+        <div class="notch"></div>
+        <div class="device-screen">
+          <div class="statusbar"><span>9:41</span>
+            <div class="si-icons">
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="none"><rect x="0" y="6" width="3" height="5" fill="#000"/><rect x="4.5" y="4" width="3" height="7" fill="#000"/><rect x="9" y="2" width="3" height="9" fill="#000"/><rect x="13" y="0" width="3" height="11" fill="#000"/></svg>
+              <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x="0.5" y="0.5" width="20" height="10" rx="2.5" stroke="#000" opacity=".4"/><rect x="2" y="2" width="16" height="7" rx="1.3" fill="#000"/></svg>
+            </div>
+          </div>
+          <div style="padding:12px 16px;">
+            <div style="font-size:13px;font-weight:700;color:#222;margin-bottom:10px;">Bandra Bandstand, India</div>
+            <div style="background:#fff;border:1px solid #EBEBEB;border-radius:14px;padding:10px;box-shadow:0 1px 6px rgba(0,0,0,.05);margin-bottom:10px;">
+              <div style="height:90px;background:linear-gradient(135deg,#ffd9a0,#ff9d76);border-radius:10px;margin-bottom:8px;"></div>
+              <div style="font-size:12px;font-weight:600;color:#222;">Sunny Studio near Bandstand</div>
+              <div style="font-size:11px;color:#717171;margin:2px 0;">2 guests · 1 bed</div>
+              <div style="font-size:13px;font-weight:800;color:#222;">₹4,200 <span style="font-weight:500;color:#717171;font-size:11px;">night</span></div>
+              <div style="font-size:10px;color:#B0B0B0;margin-top:2px;">Price before taxes</div>
+            </div>
+            <div style="background:#fff;border:1px solid #EBEBEB;border-radius:14px;padding:10px;box-shadow:0 1px 6px rgba(0,0,0,.05);">
+              <div style="height:90px;background:linear-gradient(135deg,#c9e4ff,#7fb8e8);border-radius:10px;margin-bottom:8px;"></div>
+              <div style="font-size:12px;font-weight:600;color:#222;">Sea-view 1BHK, Bandra West</div>
+              <div style="font-size:11px;color:#717171;margin:2px 0;">3 guests · 1 bed</div>
+              <div style="font-size:13px;font-weight:800;color:#222;">₹3,650 <span style="font-weight:500;color:#717171;font-size:11px;">night</span></div>
+              <div style="font-size:10px;color:#B0B0B0;margin-top:2px;">Price before taxes</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="flex:1;min-width:260px;">
+        <div class="eyebrow" style="margin-bottom:8px;">Friction 1 · Search Results Pricing</div>
+        <h3 style="margin-bottom:10px;">"Price before taxes" hides the real total until checkout</h3>
+        <p style="font-size:13.5px;line-height:1.6;color:var(--ink-soft);margin-bottom:12px;">Search results show a nightly rate with a small "before taxes" disclaimer — the guest-service fee and cleaning fee only appear after tapping into a listing, and the full total only appears at checkout. This is one of the most consistently repeated guest complaints across review sites and forums, and Airbnb has partially addressed it with an opt-in "show total price" toggle that most guests don't know exists and isn't on by default in every market.</p>
+        <div style="background:#FFF7F4;border:1.5px dashed var(--coral);border-radius:12px;padding:12px 14px;font-size:12.5px;color:var(--ink);line-height:1.5;">
+          <b style="color:var(--coral-dark);">Fix:</b> default the total-price toggle to <b>on</b> for all guests, with a small breakdown chip ("+18% fees") inline on the card — no extra tap required to see the number that actually matters for comparison shopping.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <div style="display:flex;gap:36px;align-items:flex-start;flex-wrap:wrap-reverse;">
+      <div style="flex:1;min-width:260px;">
+        <div class="eyebrow" style="margin-bottom:8px;">Friction 2 · Cancellation Policy Clarity</div>
+        <h3 style="margin-bottom:10px;">Policy names ("Moderate", "Strict") don't tell guests what they actually lose</h3>
+        <p style="font-size:13.5px;line-height:1.6;color:var(--ink-soft);margin-bottom:12px;">Each listing shows a policy label and a one-line summary, but the guest has to tap through to a separate page to see the actual refund schedule (e.g. "50% refund up to 7 days before check-in"). Because the label itself carries no numbers, guests frequently misjudge their real exposure — a well-documented source of post-cancellation complaints and support tickets.</p>
+        <div style="background:#FFF7F4;border:1.5px dashed var(--coral);border-radius:12px;padding:12px 14px;font-size:12.5px;color:var(--ink);line-height:1.5;">
+          <b style="color:var(--coral-dark);">Fix:</b> put the actual refund percentage and cutoff date inline next to the policy name on the listing and checkout page — "Moderate · 50% refund until Jul 14" — no extra tap needed to understand real risk.
+        </div>
+      </div>
+      <div class="device">
+        <div class="notch"></div>
+        <div class="device-screen">
+          <div class="statusbar"><span>9:41</span>
+            <div class="si-icons">
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="none"><rect x="0" y="6" width="3" height="5" fill="#000"/><rect x="4.5" y="4" width="3" height="7" fill="#000"/><rect x="9" y="2" width="3" height="9" fill="#000"/><rect x="13" y="0" width="3" height="11" fill="#000"/></svg>
+              <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x="0.5" y="0.5" width="20" height="10" rx="2.5" stroke="#000" opacity=".4"/><rect x="2" y="2" width="16" height="7" rx="1.3" fill="#000"/></svg>
+            </div>
+          </div>
+          <div style="padding:14px 16px;">
+            <div style="font-size:13.5px;font-weight:700;color:#222;margin-bottom:12px;">Cancellation policy</div>
+            <div style="border:1.5px solid #222;border-radius:12px;padding:12px;margin-bottom:10px;">
+              <div style="font-size:13px;font-weight:800;color:#222;margin-bottom:4px;">Moderate</div>
+              <div style="font-size:11.5px;color:#717171;line-height:1.5;">Free cancellation for 48 hours. After that, cancel before check-in for a partial refund.</div>
+              <div style="font-size:10px;color:#B0B0B0;margin-top:6px;text-decoration:underline;">Learn more</div>
+            </div>
+            <div style="border:1px solid #EBEBEB;border-radius:12px;padding:12px;opacity:.5;">
+              <div style="font-size:13px;font-weight:800;color:#222;margin-bottom:4px;">Strict</div>
+              <div style="font-size:11.5px;color:#717171;line-height:1.5;">50% refund up to 1 week before check-in.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;gap:36px;align-items:flex-start;flex-wrap:wrap;">
+      <div class="device">
+        <div class="notch"></div>
+        <div class="device-screen">
+          <div class="statusbar"><span>9:41</span>
+            <div class="si-icons">
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="none"><rect x="0" y="6" width="3" height="5" fill="#000"/><rect x="4.5" y="4" width="3" height="7" fill="#000"/><rect x="9" y="2" width="3" height="9" fill="#000"/><rect x="13" y="0" width="3" height="11" fill="#000"/></svg>
+              <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x="0.5" y="0.5" width="20" height="10" rx="2.5" stroke="#000" opacity=".4"/><rect x="2" y="2" width="16" height="7" rx="1.3" fill="#000"/></svg>
+            </div>
+          </div>
+          <div style="padding:14px 16px;">
+            <div style="font-size:13.5px;font-weight:700;color:#222;margin-bottom:10px;">Filters</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+              <div style="background:#222;color:#fff;font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:20px;">Price</div>
+              <div style="border:1px solid #DDD;font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:20px;">Type of place</div>
+              <div style="border:1px solid #DDD;font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:20px;">Rooms</div>
+              <div style="border:1px solid #DDD;font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:20px;">More filters</div>
+            </div>
+            <div style="font-size:11px;font-weight:700;color:#717171;margin-bottom:6px;">AMENITIES (34)</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#222;"><div style="width:16px;height:16px;border:1.5px solid #B0B0B0;border-radius:4px;"></div>Wifi</div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#222;"><div style="width:16px;height:16px;border:1.5px solid #B0B0B0;border-radius:4px;"></div>Kitchen</div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#222;"><div style="width:16px;height:16px;border:1.5px solid #B0B0B0;border-radius:4px;"></div>Washer</div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#B0B0B0;">... 31 more, no search box</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="flex:1;min-width:260px;">
+        <div class="eyebrow" style="margin-bottom:8px;">Friction 3 · Filter Overload, No Search</div>
+        <h3 style="margin-bottom:10px;">34 amenity filters, no way to search or sort them</h3>
+        <p style="font-size:13.5px;line-height:1.6;color:var(--ink-soft);margin-bottom:12px;">The amenities filter list is long and alphabetically/arbitrarily ordered with no in-panel search box and no "most-used" grouping — a guest looking for "pool" has to scroll and scan the full list every time. This mirrors a complaint pattern also visible in the Swiggy Bolt teardown reviewed alongside this deck (no search bar on the Bolt landing page) — the same category of friction, missing search, shows up independently across two different marketplace apps.</p>
+        <div style="background:#FFF7F4;border:1.5px dashed var(--coral);border-radius:12px;padding:12px 14px;font-size:12.5px;color:var(--ink);line-height:1.5;">
+          <b style="color:var(--coral-dark);">Fix:</b> add a small search input pinned to the top of the amenities panel, plus a "Most booked with this amenity" sort — turns a 34-item scroll into a 2-second lookup.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section-divider"></div>
+
+<!-- ══════════════════════════════════════════
+     BONUS: STAR SUMMARY
+══════════════════════════════════════════ -->
+<div class="section" id="tab-star">
+  <div class="eyebrow">Bonus · STAR Interview Summary</div>
+  <div class="section-title">The complete teardown as a STAR statement</div>
+  <div class="section-sub">Situation → Task → Action → Result — structured for PM interviews and portfolio presentation.</div>
+
+  <div class="star-section">
+    <div class="star-letter">S</div>
+    <div class="star-word">Situation</div>
+    <div class="star-content">
+      <p>Airbnb operates a two-sided peer-to-peer marketplace connecting hosts and guests across 220+ countries. Unlike hotels, the platform depends entirely on strangers trusting strangers — a trust problem that is not incidental to the business model but foundational to it. Since its 2008 founding, Airbnb has built a layered trust system: <b>mutual reviews with simultaneous blind reveal</b>, a <b>Superhost credentialing program</b>, <b>AirCover insurance</b>, and <b>ID verification</b>.</p>
+      <p>However, the trust system has developed well-documented structural failures: <b>47% of guests admit to softening negative reviews</b> due to retaliation fear despite the blind reveal mechanism; <b>83% of new hosts</b> cite zero reviews as their primary booking barrier; and real-world listing misrepresentation persists even in highly-rated properties, because the review system has no objective verification layer. Meanwhile, rating inflation has degraded the signal value of the Superhost 4.8 threshold — forcing Airbnb itself to introduce the Guest Favorites 4.9+ badge as a new upper tier.</p>
+    </div>
+  </div>
+
+  <div class="star-divider"></div>
+
+  <div class="star-section">
+    <div class="star-letter">T</div>
+    <div class="star-word">Task</div>
+    <div class="star-content">
+      <p>As the product owner of Airbnb's Trust & Review System, the task is to <b>close the gap between what the trust system promises and what users actually experience</b> — specifically across three failure modes:</p>
+      <p><b>1. Listing misrepresentation:</b> No objective mechanism exists to validate that a listing's photos match the actual property. The Accuracy rating sub-category is subjective and buried.</p>
+      <p><b>2. Reciprocity bias:</b> Despite the blind-reveal mechanism, social pressure to leave positive reviews persists, degrading the honesty and utility of the review corpus over time.</p>
+      <p><b>3. New host cold-start deficit:</b> First-time hosts are structurally disadvantaged in a system where credibility requires the very bookings that credibility is needed to obtain.</p>
+      <p>The goal: increase genuine trust — not perceived trust — in a way that drives measurable improvements in <b>first-time guest conversion, review honesty, and new host supply growth</b>.</p>
+    </div>
+  </div>
+
+  <div class="star-divider"></div>
+
+  <div class="star-section">
+    <div class="star-letter">A</div>
+    <div class="star-word">Action</div>
+    <div class="star-content">
+      <p>After synthesizing user interviews, community research (r/airbnb, r/AirBnBHosts), Airbnb's own policy documentation, and competitive analysis (Booking.com, VRBO), two solution epics were defined and prioritized via RICE scoring:</p>
+      <p><b>Epic 1 (RICE: 16) — AI-Powered Listing Accuracy Verification:</b> A computer vision pipeline that compares listing photos to guest-uploaded stay photos across a listing's review history, generating an objective "Photo Match Score" and an "Accuracy Verified" badge visible on the listing page. Simultaneously, the Accuracy sub-rating is visually elevated in the review UI — separated from the overall star and given its own display row. New hosts receive a "New Host Verified" pathway — a quality checklist replacing the zero-review state — combined with a First Stay Guarantee for guests booking first-time hosts.</p>
+      <p><b>Epic 2 (RICE: 9) — Honest Review Incentive Architecture:</b> A dedicated structured "Accuracy flag" field added to the review form, allowing guests to specifically call out property mismatches with photo evidence — without it appearing as a public text review (reducing retaliation fear). AirCover claim window extended from 14 to 21 days with in-app guided photo documentation at checkout. Review nudges triggered at peak honesty moments — immediately post-checkout, not via email 3 days later.</p>
+      <p>Guardrail metrics were defined to prevent second-order damage: host supply growth rate, review submission rate, host NPS, and booking cancellation rate were all established as non-regression metrics before any A/B test launches.</p>
+    </div>
+  </div>
+
+  <div class="star-divider"></div>
+
+  <div class="star-section">
+    <div class="star-letter">R</div>
+    <div class="star-word">Result</div>
+    <div class="star-content">
+      <p><b>Projected outcomes (directional — not yet A/B tested):</b></p>
+      <p><b>Trust-Enabled Conversion:</b> AI accuracy verification is expected to meaningfully improve first-time guest booking conversion — specifically in listings with 3–15 reviews, where trust uncertainty is highest and where the Accuracy Verified badge provides a new objective signal where only subjective star data existed before.</p>
+      <p><b>Review Honesty:</b> Separating the accuracy flag from the public review flow is expected to increase negative signal capture — more guests willing to flag real issues privately — while stabilizing public rating distributions and reducing the inflation effect over time.</p>
+      <p><b>New Host Supply:</b> The New Host Verified pathway directly addresses the cold-start barrier identified by 83% of surveyed new hosts as their primary drop-off point. A First Stay Guarantee lowers risk for the guest side of this equation simultaneously.</p>
+      <p><b>Competitive Differentiation:</b> No major competitor — Booking.com, VRBO, or Hotels.com — has an objective listing accuracy verification mechanism. If deployed, the Accuracy Verified badge would represent Airbnb's most meaningful trust innovation since the introduction of mutual blind-reveal reviews, and would be a genuinely defensible product moat.</p>
+    </div>
+  </div>
+
+  <div class="highlight-box">
+    <h3>Key Interview Takeaway</h3>
+    <p>The most interesting design decision in Airbnb's trust system is the simultaneous blind-reveal review — neither party sees the other's review until both submit or the 14-day window closes. It exists specifically to eliminate retaliation bias. The fact that 47% of guests still soften negative reviews despite this mechanism tells you something critical: social norms and relationship psychology are stronger than product mechanics alone. The next evolution of the trust system must move beyond behavioral design and into objective verification — which is exactly what the AI Accuracy layer addresses.</p>
+  </div>
+</div>
+
+<div class="nav-hint">Scroll to explore · Click a tab to jump</div>
+
+<script>
+// Smooth scroll on tab click
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', function(e) {
+    e.preventDefault();
+    const target = document.querySelector(this.getAttribute('href'));
+    if (target) target.scrollIntoView({behavior: 'smooth'});
+  });
+});
+
+// Scroll-spy: highlight the tab matching the section in view
+const sections = document.querySelectorAll('.section');
+const tabs = document.querySelectorAll('.tab');
+const spy = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const id = entry.target.id.replace('tab-', '');
+      tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+    }
+  });
+}, {rootMargin: '-104px 0px -70% 0px', threshold: 0});
+sections.forEach(s => spy.observe(s));
+
+// Scroll progress rail
+const progressFill = document.getElementById('progressFill');
+function updateProgress() {
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+  progressFill.style.width = pct + '%';
+}
+window.addEventListener('scroll', updateProgress, {passive: true});
+updateProgress();
+</script>
+
+</body>
+</html>
